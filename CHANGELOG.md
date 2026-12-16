@@ -2,7 +2,7 @@
 
 Each release on GitHub and the AWTRIX Hub. The newest is at the top.
 
-## Unreleased
+## 1.1.0 – 2026-12-16
 
 - **More than one printer:** install the script once per printer and give
   each copy a **Printer label** (a new setting), such as "U1". Alerts then
