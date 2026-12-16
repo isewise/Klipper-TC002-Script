@@ -59,3 +59,5 @@ body:
       label: Photos, recording or anything else
       description: |
         A photo or video of the clock helps a lot. If it happens during a print, a **[recording of that print](https://github.com/isewise/Klipper-TC002-Script/blob/main/docs/RECORDING.md)** lets us replay it exactly. Drag files in here.
+
+        Everything you attach here is public: please [look through a recording](https://github.com/isewise/Klipper-TC002-Script/blob/main/docs/RECORDING.md#before-you-post-it) first.

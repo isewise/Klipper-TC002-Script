@@ -8,7 +8,8 @@ of a Snapmaker U1 and a Klipper Ender 3.
 
 A recording is made by a small program, `record_moonraker.py`. It only
 **reads** from your printer – it changes nothing and sends nothing anywhere.
-You attach the file it makes to your GitHub issue yourself.
+You attach the file it makes to your GitHub issue yourself, after
+[a look through it](#before-you-post-it): issues are public.
 
 **You need:** about five minutes, one print, and a computer (Windows, macOS
 or Linux) on the same network as the printer that stays awake during the
@@ -85,6 +86,38 @@ and your computer can sleep meanwhile.
    If it isn't listed, copy it from a terminal on your computer:
    `scp pi@192.168.1.50:printer_data/config/recording.jsonl.gz .`
 
+## Before you post it
+
+Anyone can see and download what you attach to a GitHub issue. The recorder
+[masks what it can recognise](#whats-in-the-file), but not, say, your name in a
+macro's message. So take a few minutes to look through the file:
+
+1. **Unpack it** in the folder it is in, using your file's name (Windows: `py`
+   instead of `python3`):
+
+   ```bash
+   python3 -m gzip -d recording-20261216-1830.jsonl.gz
+   ```
+
+2. **Search it.** Open the new `.jsonl` file in a text editor and search for:
+
+   - your name, and the names of people or companies you print for
+   - your street address and phone number
+   - passwords and keys your macros use, for example for notifications or a
+     smart home
+   - `"kind": "gcode"` – the start G-code and slicer settings, with any notes
+     you keep in the slicer
+
+3. **Found something?** Replace it with `xxx` in the text editor, save, and
+   pack the file again:
+
+   ```bash
+   python3 -m gzip recording-20261216-1830.jsonl
+   ```
+
+Already posted something private? Removing it from the issue may not remove
+the file itself, so also change any password or key that was in it.
+
 ## Send it
 
 Open an issue on GitHub with the form that fits –
@@ -99,17 +132,30 @@ hour of printing is usually well under 1 MB.
 - What Klipper reports every two seconds: state, progress, layer,
   temperatures, heads, homing and levelling, filament sensors, and – if you
   have them – multi-material units and Snapmaker U1 slot data.
-- The lines Mainsail's / Fluidd's console shows during the print.
+- The lines Mainsail's / Fluidd's console shows while the recorder runs,
+  including the commands you type and what your macros print.
 - The slicer's details of the printed file, and the first and last 48 KB of
   the G-code file (the start G-code and the slicer settings – not the model
   itself, and without the preview pictures).
 - The Klipper and Moonraker versions.
+- With `--awtrix`: what the clock showed, and its log.
 
-Not in it: your printer's address (it is replaced by "printer"), host names,
-user names, passwords or anything from outside the printer. The file **name**
-of what you printed is included – rename the file before printing if that
-matters to you. The file is gzip-compressed JSON; any text editor can read
-it after unpacking.
+The recorder masks these before it writes them to the file:
+
+- network addresses, and the printer's address and host name
+- the login name in paths (`/home/<name>/…` becomes `/home/user/…`)
+- e-mail addresses
+- the Wi-Fi name in the clock's log
+- values labelled as a password, key or token, such as `password = …`
+
+It works by pattern, so it can miss things – above all plain text, such as a
+name in a macro's message, a G-code comment or the slicer's notes. The file
+**name** of what you printed is included too – rename the file before printing
+if that matters to you.
+
+Downloaded the recorder before December 2026? That version masks only the
+printer's address you typed in, and also saves older console lines. Please
+download it again.
 
 ## If something goes wrong
 

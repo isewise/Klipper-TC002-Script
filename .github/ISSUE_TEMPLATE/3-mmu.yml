@@ -57,3 +57,5 @@ body:
       label: Recording (very welcome)
       description: |
         A recording of a print with a few tool changes shows exactly what your unit reports. **[How to make a recording](https://github.com/isewise/Klipper-TC002-Script/blob/main/docs/RECORDING.md)** – then drag the `.jsonl.gz` file in here.
+
+        Everything you attach here is public: please [look through the recording](https://github.com/isewise/Klipper-TC002-Script/blob/main/docs/RECORDING.md#before-you-post-it) first.
