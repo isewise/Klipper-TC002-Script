@@ -62,7 +62,7 @@ def get(url, timeout=6, raw=False, headers=None):
 
 
 def discover(base):
-    """Add every head, filament sensor and AFC lane the printer has."""
+    """Add every head, filament sensor, AFC lane and chamber sensor the printer has."""
     objs = get(base + "/printer/objects/list").get("result", {}).get("objects", [])
     extra = []
     for o in objs:
@@ -72,6 +72,9 @@ def discover(base):
             extra.append(urllib.parse.quote(o) + "=filament_detected,enabled")
         elif o.startswith("AFC_lane "):
             extra.append(urllib.parse.quote(o) + "=map,material,color,status")
+        elif o.startswith(("temperature_sensor ", "temperature_fan ", "heater_generic ")) \
+                and any(w in o.lower() for w in ("chamber", "enclosure", "cavity")):
+            extra.append(urllib.parse.quote(o) + "=temperature,target")
     return extra, len(objs)
 
 

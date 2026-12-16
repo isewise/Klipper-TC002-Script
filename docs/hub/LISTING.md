@@ -57,8 +57,8 @@ Built for multi-head printers – tool changers, IDEX, the Snapmaker U1, 8- and
   head and bed temperatures, every head at once on multi-head printers, the
   file, the active filament and how much is used.
 - **Alerts:** print finished (fireworks), failed, paused or out of filament,
-  first layer / 50% / 90%, tool changes, printer lost mid-print. Sounds are
-  optional: off, failures only, or all.
+  first layer / 50% / 90%, tool changes, printer lost mid-print, bed cooled
+  down, chamber warm. Sounds are optional: off, failures only, or all.
 - **Between prints** (optional): printer state, temperatures, the last job –
   or why Klipper isn't ready (printer switched off, shutdown, error).
 

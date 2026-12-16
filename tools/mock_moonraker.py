@@ -31,6 +31,10 @@ Variations (combine with any profile):
   --probe P          classic (prints each probe point) or scanning (silent)
   --auth KEY         require X-Api-Key: KEY, otherwise answer 401
   --no-m73           slicer without M73 time-based progress
+  --chamber NAME     add a chamber sensor, e.g. "temperature_sensor chamber" or
+                     "heater_generic chamber" (which also has a target of 50);
+                     it warms up during a print, --chamber-secs to reach 52
+  --cool-secs N      the bed cools over N seconds after a print (default: at once)
 
 Endpoints served (the ones the script uses):
   GET /printer/objects/list
@@ -136,6 +140,8 @@ class Sim:
         self.klippy_until = 0.0
         self.frozen = None
         self.console = []
+        self.chamber_now = AMBIENT
+        self.bed_now = AMBIENT
         self.reset("standby")
         self.timer = time.monotonic() + a.standby_secs  # when the next auto action happens
 
@@ -214,6 +220,7 @@ class Sim:
         now = time.monotonic()
         dt = now - self.last
         self.last = now
+        self.drift(dt)
         if self.klippy != "ready":
             if self.klippy_until and now >= self.klippy_until:
                 if self.klippy in ("shutdown", "error", "disconnected"):
@@ -293,6 +300,18 @@ class Sim:
         if f >= 1.0:
             self.end("complete")
 
+    def drift(self, dt):
+        """Chamber and bed temperatures that change slowly, in real time."""
+        active = self.phase in ("prep", "print", "paused")
+        step = dt * (52 - AMBIENT) / self.a.chamber_secs
+        self.chamber_now = min(52.0, self.chamber_now + step) if active else max(AMBIENT, self.chamber_now - step)
+        if active:
+            self.bed_now = self.temps()[1][0]
+        elif self.a.cool_secs > 0:
+            self.bed_now = max(AMBIENT, self.bed_now - dt * (60 - AMBIENT) / self.a.cool_secs)
+        else:
+            self.bed_now = AMBIENT
+
     def probe_points(self, f, total, where, summaries=None):
         """Emit Klipper's per-point probe lines spread across the stage."""
         due = min(total, int(f * total) + 1)
@@ -368,7 +387,7 @@ class Sim:
         """(temperature, target) per extruder and for the bed."""
         n = self.p["tools"]
         ext = [(AMBIENT, 0.0)] * n
-        bed = (AMBIENT, 0.0)
+        bed = (self.bed_now, 0.0)
         if self.phase in ("prep", "print", "paused"):
             name, f = self.stage() if self.phase != "print" else (None, 1.0)
             if self.phase == "paused" and self.prep_t >= self.prep_total:
@@ -443,6 +462,8 @@ class Sim:
             objs.append("filament_switch_sensor " + self.sensor_name(i))
         if self.p.get("u1"):
             objs.append("print_task_config")
+        if self.a.chamber:
+            objs += ["temperature_sensor raspberry_pi", self.a.chamber]
         return objs
 
     def set_klippy(self, state, message=""):
@@ -543,6 +564,10 @@ class Sim:
             st["print_task_config"] = {"filament_type": list(self.p["materials"]),
                                        "filament_sub_type": list(self.p["subtypes"]),
                                        "filament_color": list(self.p["colors"])}
+        if self.a.chamber:
+            st[self.a.chamber] = {"temperature": round(self.chamber_now, 2)}
+            if self.a.chamber.startswith("heater_generic "):
+                st[self.a.chamber]["target"] = 50.0 if self.phase in ("prep", "print", "paused") else 0.0
         return st
 
     def query(self, params):
@@ -690,6 +715,9 @@ def main():
     ap.add_argument("--no-layer-info", action="store_true", help="no SET_PRINT_STATS_INFO layer data")
     ap.add_argument("--no-m117", action="store_true", help="no M117 stage messages")
     ap.add_argument("--auth", metavar="KEY", help="require this X-Api-Key, else answer 401")
+    ap.add_argument("--chamber", metavar="NAME", help="add a chamber sensor with this Klipper object name")
+    ap.add_argument("--chamber-secs", type=float, default=60, help="real seconds until the chamber is at 52 C")
+    ap.add_argument("--cool-secs", type=float, default=0, help="real seconds the bed takes to cool after a print")
     ap.add_argument("--no-m73", dest="m73", action="store_false",
                     help="slicer without M73 progress (display progress = file progress)")
     ap.add_argument("--scenario", default="full",

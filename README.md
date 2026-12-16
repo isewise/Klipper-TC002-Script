@@ -23,7 +23,10 @@ single-head Ender.
 - **Alerts** (each optional): print finished (on by default, with fireworks
   in the print's filament colours), failed, paused or out of filament,
   progress milestones (first layer, 50%, 90%), tool changes, printer lost
-  mid-print. Three sound levels: off, failures only, or all.
+  mid-print, bed cooled down after a print, chamber warm. A pause can repeat
+  until the print resumes. Three sound levels: off, failures only, or all.
+- **Chamber temperature** (optional): on the temperature page and while
+  preparing, for printers with a chamber sensor.
 - **After a print:** a finish screen with the print time for 10 minutes.
 - **Between prints** (optional): printer state, temperatures and the last
   job – or why Klipper is not ready (printer off, shutdown, error).
@@ -103,16 +106,18 @@ fireworks replace the first's; both finish screens still follow.
 ### Preview
 
 To see every screen without printing, turn on **Preview without printing**
-and pick a **Preview state**. Press select to test that state's alert.
+and pick a **Preview state**. Press select to test that state's alert. If you
+turned them on, "bed cooled down" is on the **idle** state and "chamber warm"
+on **preparing**.
 
 ## Settings
 
 | Group | Settings |
 |---|---|
-| Connection | Printer IP address, port, printer label (for [more than one printer](#more-than-one-printer)), refresh interval, idle refresh interval |
-| Display | Look (minimal / standard / expressive – the default, with a drawing for each step), progress colour, seconds per page, material page, show when idle, tool labels (T0… or H1…), filament units |
+| Connection | Printer IP address, port, printer label (for [more than one printer](#more-than-one-printer)), [Moonraker API key](#moonraker-api-key), refresh interval, idle refresh interval |
+| Display | Look (minimal / standard / expressive – the default, with a drawing for each step), progress colour, seconds per page, material page, chamber temperature, show when idle, tool labels (T0… or H1…), filament units |
 | Progress | Show preparation stages, ETA calculation |
-| Alerts | Print finished, failed, paused or filament out, progress alerts, tool changes, printer lost mid-print, alert sounds |
+| Alerts | Print finished, failed, paused or filament out, repeat pause alert, bed cooled down, chamber warm, progress alerts, tool changes, printer lost mid-print, alert sounds |
 | Advanced | Debug logging, preview |
 
 A few rarely changed values – custom alert sounds (a sound stored on the
@@ -120,6 +125,37 @@ clock or RTTTL text), glow, filament density, how long the finish and
 "offline" screens stay – are in the **ADVANCED OPTIONS** block at the top
 of `init()` in the script. Note: AWTRIX does not offer Hub updates for a
 script you have edited.
+
+**Bed cooled down** – after a print you were following ends, the clock shows
+"BED COOL" once the bed is down to the temperature you set. 0 turns it off.
+
+**Chamber** – the script uses a Klipper `temperature_sensor`,
+`temperature_fan` or `heater_generic` with "chamber", "enclosure" or "cavity"
+in its name. The **Log** tab says which one it found. "CHAMBER READY" appears
+once per warm-up, also when you preheat before starting the print.
+
+**Repeat pause alert** – needs **Print paused or filament out** to be on. The
+reminders use the same sound as the pause alert, at night too.
+
+### Moonraker API key
+
+You only need this if the **Log** tab says "Moonraker refused access". First
+try [trusting the clock](#troubleshooting) instead: it is safer.
+
+The key gives full control of your printer, and the clock cannot protect it:
+AWTRIX only guards keys that go to an address fixed in the script, and every
+printer's address is different. The key is stored as an ordinary setting, so
+anyone who can open the clock's web page can read it, and it travels over your
+network unencrypted. If you use it, turn on the login for the clock's web page
+and treat the clock's backups as private.
+
+To find the key, open `http://<printer address>:7125/access/api_key` in a
+browser on a computer Moonraker trusts and copy the text between the quotes
+after `"result":`. Or run `~/moonraker/scripts/fetch-apikey.sh` on the
+printer's computer.
+
+Leave the setting empty if you don't need it: Moonraker refuses a wrong key
+even from a clock it trusts.
 
 ## Printer support
 
@@ -146,9 +182,7 @@ as the clock. Use the IP address: the clock cannot look up names such as
 names").
 
 **"Moonraker refused access (HTTP 401)" or 403** – your Moonraker requires
-a login (API key) for this clock. The script cannot use API keys, because the
-TC002 only sends keys to addresses fixed in the script. Instead, let Moonraker
-trust the clock: in `moonraker.conf`, add the clock's address – or your whole
+a login for this clock. The best fix is to let Moonraker trust the clock: in `moonraker.conf`, add the clock's address – or your whole
 network – to `trusted_clients`, then restart Moonraker:
 
 ```ini
@@ -160,6 +194,10 @@ trusted_clients:
 Most Moonraker installs (MainsailOS, KIAUH, stock Snapmaker U1 firmware)
 already trust the local network, so this only matters if you turned on
 forced logins.
+
+If you cannot change `moonraker.conf`, enter Moonraker's
+[API key](#moonraker-api-key) in the settings. If the log then says "Check the
+Moonraker API key", the key is wrong.
 
 **"Klipper shutdown: Lost communication with MCU"** (the idle screen shows
 **SHUTDOWN / NO MCU**) – the computer running Moonraker is on, but the

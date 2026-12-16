@@ -1,17 +1,19 @@
 # @name     Klipper Dashboard
 # @desc     Keeps an eye on your Klipper printer for you: what it's doing before the first layer, every head's temperature, an ETA you can trust, and fireworks when it's done
 # @author   isewise
-# @version  1.1.0
+# @version  1.2.0
 # @display  52x16
 # @config   host      text   "Printer IP address" default="" group="Connection" help="Moonraker's IP address without http://, e.g. 192.168.1.50. Names ending in .local do not work."
 # @config   port      number "Moonraker port" default=7125 min=1 max=65535 group="Connection" help="7125 for Moonraker. 80 also works when Mainsail or Fluidd serves the printer."
 # @config   label     text   "Printer label" default="" maxlen=12 hint=U1 group="Connection" help="Running this script more than once? Give each copy a label, so alerts say which printer it is."
+# @config   api_key   text   "Moonraker API key" default="" maxlen=64 group="Connection" help="Leave empty unless Moonraker refuses the clock. Anyone who can open this web page can read it."
 # @config   poll      number "Refresh interval" default=8 min=3 max=60 unit=s group="Connection" help="How often to ask the printer for news during a print."
 # @config   idle_poll number "Idle refresh interval" default=30 min=10 max=300 unit=s group="Connection" help="Used while no print runs or the printer is off, to keep the shared HTTP queue free."
 # @config   style     select "Look" default=expressive options=minimal,standard,expressive group="Display" help="Minimal: static. Standard: glow and page slides. Expressive: adds stage art and a printer scene."
 # @config   accent    color  "Progress color" default=#33EE88 group="Display"
 # @config   page_secs number "Seconds per page" default=3 min=2 max=12 unit=s group="Display" help="Pages cycle at this pace while printing; the app stays for one full cycle."
 # @config   show_material bool "Material page" default=true group="Display" help="The active tool's material and the filament used by the job."
+# @config   chamber   bool   "Chamber temperature" default=false group="Display" help="For enclosed printers with a chamber sensor: on the temperature page and while preparing."
 # @config   show_idle bool   "Show when idle" default=false group="Display" help="Stay in the rotation between prints: printer state, temperatures and the last job."
 # @config   tool_numbering select "Tool labels" default=klipper options=klipper,head group="Display" help="klipper: T0, T1, T2... head: H1, H2, H3... for printers that number heads from 1."
 # @config   filament_units select "Filament units" default=meters options=meters,grams,alternate group="Display" help="alternate switches between meters and grams on each visit to the material page."
@@ -20,10 +22,13 @@
 # @config   notify_done  bool "Print finished" default=true group="Alerts" help="Fireworks in the print's filament colours (a plain alert in the Minimal look)."
 # @config   notify_error bool "Print failed" default=false group="Alerts" help="A Klipper error during a print. Cancelled prints never alert."
 # @config   notify_pause bool "Print paused or filament out" default=true group="Alerts"
+# @config   pause_repeat number "Repeat pause alert" default=0 min=0 max=60 unit=min group="Alerts" help="Remind you this often until the print resumes. 0: alert once."
+# @config   bed_cool  number "Bed cooled down" default=0 min=0 max=60 unit=C group="Alerts" help="After a print, alert when the bed is down to this temperature. 0: off. Try 35."
+# @config   chamber_ready number "Chamber warm" default=0 min=0 max=80 unit=C group="Alerts" help="Alert when the chamber has warmed up to this temperature. 0: off. Needs a chamber sensor."
 # @config   milestones select "Progress alerts" default=off options=off,first_layer,half,half_ninety,all group="Alerts" help="first_layer: layer 1 done. half: 50%. half_ninety: 50% and 90%. all: all three."
 # @config   notify_tool  bool "Tool changes" default=false group="Alerts" help="A silent alert with the new tool and its material."
 # @config   offline_alert bool "Printer lost mid-print" default=false group="Alerts" help="After 3 failed refreshes during a print: alert and show LINK LOST. Never while idle."
-# @config   sounds    select "Alert sounds" default=off options=off,failures,all group="Alerts" help="failures: errors, pauses and runouts. all: also finished and progress alerts."
+# @config   sounds    select "Alert sounds" default=off options=off,failures,all group="Alerts" help="failures: errors, pauses and runouts. all: every alert except tool changes and printer lost."
 # @config   debug     bool   "Debug logging" default=false group="Advanced" help="Write [KD] lines about ETA, tools and sounds to the Log tab. Turn off after testing."
 # @config   demo      bool   "Preview without printing" default=false group="Advanced"
 # @config   demo_state select "Preview state" default=printing options=printing,preparing,heating_bed,heating_nozzle,homing,bed_mesh,loading_filament,priming,paused,filament_out,complete,error,milestone,idle,offline group="Advanced" help="Shown while Preview is on. Press select to test that state's alert."
@@ -53,10 +58,14 @@
 #    7125 is Moonraker's own port; 80 also works when Mainsail or Fluidd
 #    serves the printer. The printer must be on the same network.
 #  "Moonraker refused access (HTTP 401/403)": Moonraker requires a login
-#    for this clock. In moonraker.conf, add the clock's IP address (or
-#    your network, e.g. 192.168.1.0/24) to trusted_clients in the
-#    [authorization] section, then restart Moonraker. API keys are not
-#    supported: the printer's address differs for every user.
+#    for this clock. Best: in moonraker.conf, add the clock's IP address
+#    (or your network, e.g. 192.168.1.0/24) to trusted_clients in the
+#    [authorization] section, then restart Moonraker. Or enter Moonraker's
+#    API key in the settings. AWTRIX's protected keys (@secret) only go to
+#    addresses fixed in the script, and every printer's address differs, so
+#    the key is an ordinary setting: whoever can open the clock's web page
+#    can read it, and with it control the printer. Leave it empty if you do
+#    not need it: Moonraker refuses a wrong key even from a trusted clock.
 #  "Klipper shutdown: Lost communication with MCU" (screen: SHUTDOWN /
 #    NO MCU): Moonraker's computer is on but the printer's board is off
 #    or unplugged. After powering it on, run FIRMWARE_RESTART if Klipper
@@ -113,6 +122,10 @@ class KlipperDashboard
   var meta_lh, meta_flh, z_hist, zprobe_seen, heads_bed, heads_active, z_layer, layer_from_z
   var wifi_x, wifi_y, wifi_r, rnd, cele_kind, cele_at, cele_text, cele_cols, last_draw, cele_palette
   var printer_label, label_scroll
+  var api_key, pause_repeat, pause_alerted
+  var cool_goal, cool_armed, cool_seen, cool_hits
+  var show_chamber, chamber_goal, chamber_name, chamber_temp, chamber_target
+  var chamber_low, chamber_fired, chamber_label, chamber_short
 
   def init()
     # ------------------------------------------------------------------
@@ -173,6 +186,13 @@ class KlipperDashboard
     # change of options starts it over, so a label's turns alternate these.
     self.label_scroll = [{"gap": 8}, {"gap": 9}]
     self.base = format("http://%s:%d", self.host, int(store.get("port")))
+    # Sent with every request when set. A key with characters that cannot
+    # stand in an HTTP header is a pasting mistake: say so, send nothing.
+    var key = re.search("^ *([A-Za-z0-9._~+/=-]+) *$", store.get("api_key", ""))
+    self.api_key = key != nil ? key[1] : ""
+    if key == nil && re.search("[^ ]", store.get("api_key", "")) != nil
+      log("[KD] The Moonraker API key has characters no key contains. Enter it again.")
+    end
     self.poll_sec = max(3, int(store.get("poll")))
     self.idle_poll = max(self.poll_sec, min(300, int(store.get("idle_poll"))))
     self.page_secs = max(2, min(12, int(store.get("page_secs"))))
@@ -253,6 +273,24 @@ class KlipperDashboard
     self.notify_done = store.get("notify_done")
     self.notify_error = store.get("notify_error")
     self.notify_pause = store.get("notify_pause")
+    # Minutes between reminders while a print stays paused (0 = none).
+    self.pause_repeat = int(store.get("pause_repeat"))
+    self.pause_alerted = 0
+    # Bed cooled down after a print (0 = off).
+    self.cool_goal = int(store.get("bed_cool"))
+    self.cool_armed = false
+    self.cool_seen = 0
+    self.cool_hits = 0
+    # Chamber: shown if wanted; alert when it has warmed up (0 = off).
+    self.show_chamber = store.get("chamber")
+    self.chamber_goal = int(store.get("chamber_ready"))
+    self.chamber_name = nil
+    self.chamber_temp = nil
+    self.chamber_target = nil
+    self.chamber_low = false
+    self.chamber_fired = false
+    self.chamber_label = ""
+    self.chamber_short = ""
     # One select covers the three milestone alerts.
     var milestones = store.get("milestones")
     self.notify_first = milestones == "first_layer" || milestones == "all"
@@ -451,6 +489,7 @@ class KlipperDashboard
       self.bed_temp = 60
       self.tool_target = 215
       self.bed_target = 60
+      self.chamber_temp = 48
       self.slot_materials = ["PETG", "PETG", "PLA", "TPU", "ABS", "ASA", "PLA", "PETG", "PLA-CF"]
       self.slot_subtypes = ["", "Support PETG", "", "", "", "", "", "Support", ""]
       self.slot_colors = ["#E8E8E8", "#1E6FFF", "#FF3B30", "#30D158", "#FFD60A",
@@ -542,7 +581,7 @@ class KlipperDashboard
         # An idle, switched-off or lost printer is checked more slowly.
         var busy = (self.state == "printing" || self.state == "paused") && !self.offline
         self.tick = busy ? self.poll_sec : self.idle_poll
-        http.get(self.query_url, / body, status -> self.on_status(body, status))
+        http.get(self.query_url, / body, status -> self.on_status(body, status), self.request_opts(0))
       end
       self.tick -= 1
       # Poll the lightweight console cache more frequently than the full
@@ -554,7 +593,7 @@ class KlipperDashboard
           # A mesh can generate many probe responses. Read enough console
           # history to retain action codes and individual probe results.
           http.get(self.base + "/server/gcode_store?count=40",
-                   / body, status -> self.on_console(body, status), {"cap": 16384})
+                   / body, status -> self.on_console(body, status), self.request_opts(16384))
         end
         self.stage_tick -= 1
       else
@@ -562,6 +601,15 @@ class KlipperDashboard
       end
     end
     self.refresh_labels()
+  end
+
+  # Options for every Moonraker request: the answer's size limit (0 = the
+  # usual one) and the API key, if there is one.
+  def request_opts(cap)
+    var opts = {}
+    if cap > 0 opts["cap"] = cap end
+    if self.api_key != "" opts["headers"] = {"X-Api-Key": self.api_key} end
+    return opts
   end
 
   # One request per poll. Klipper answers objects it does not have with an
@@ -583,6 +631,12 @@ class KlipperDashboard
     end
     for s : self.sensor_list
       q += "&" + self.encode_name(s) + "=filament_detected,enabled"
+    end
+    if self.chamber_name != nil && self.chamber_name != "" && (self.show_chamber || self.chamber_goal > 0)
+      # Only a heater's target is a temperature to warm up to; a
+      # temperature_fan's is the one it starts cooling at.
+      q += "&" + self.encode_name(self.chamber_name) + "=temperature"
+      if string.startswith(self.chamber_name, "heater_generic ") q += ",target" end
     end
     if self.slot_supported
       q += "&print_task_config=filament_type,filament_sub_type,filament_color"
@@ -642,7 +696,7 @@ class KlipperDashboard
     if !self.capabilities_loaded && !self.capabilities_busy && self.capability_tick <= 0
       self.capabilities_busy = true
       self.capability_tick = 60
-      http.get(self.base + "/printer/objects/list", / body, status -> self.on_capabilities(body, status), {"cap": 16384})
+      http.get(self.base + "/printer/objects/list", / body, status -> self.on_capabilities(body, status), self.request_opts(16384))
     end
     self.capability_tick -= 1
     # Only notify on a witnessed active -> terminal transition.
@@ -690,6 +744,8 @@ class KlipperDashboard
         self.error_alert()
       end
     end
+    # However a followed print ended, its bed now cools down.
+    if self.observed && was_active && st != "printing" && st != "paused" self.arm_cooling() end
     # A new print invalidates phase labels from the previous job.
     if st == "printing" && self.state != "printing" && self.state != "paused"
       self.filename = ""
@@ -771,8 +827,10 @@ class KlipperDashboard
       self.prev_layer = nil
       # Idle: still follow the heaters for the idle screen.
       self.parse_heaters(values, false)
+      self.check_cooling()
       return
     end
+    self.cool_armed = false
     self.stats_message = stats.find("message")
     if self.stats_message == nil self.stats_message = "" end
     # Keep the reason decided when the pause began; the sensor evidence is
@@ -781,6 +839,15 @@ class KlipperDashboard
     if st == "paused"
       var reason = self.infer_pause_reason(self.stats_message)
       if self.pause_reason == "" || reason == "FILAMENT OUT" self.pause_reason = reason end
+      # Reminders count from when this clock first saw the pause. Only a
+      # fresh answer that still says "paused" gets here, so a printer that
+      # is off or unreachable never reminds.
+      if previous_state != "paused"
+        self.pause_alerted = now_ms()
+      elif self.notify_pause && self.pause_repeat > 0 && now_ms() - self.pause_alerted >= self.pause_repeat * 60000
+        self.pause_alerted = now_ms()
+        self.pause_alert()
+      end
     else
       self.pause_reason = ""
     end
@@ -1095,8 +1162,15 @@ class KlipperDashboard
     self.slot_supported = false
     self.mmu_kind = ""
     self.afc_lanes = []
+    var chamber = ""
+    var chamber_best = 0
     for obj : objects
       if type(obj) == "string"
+        var fit = self.chamber_rank(obj)
+        if fit > chamber_best
+          chamber = obj
+          chamber_best = fit
+        end
         if obj == "mmu"
           self.mmu_kind = "hh"
         elif obj == "AFC"
@@ -1112,9 +1186,34 @@ class KlipperDashboard
         end
       end
     end
+    if chamber != self.chamber_name
+      self.chamber_name = chamber
+      self.chamber_temp = nil
+      self.chamber_target = nil
+      if self.show_chamber || self.chamber_goal > 0
+        log(chamber != "" ? "[KD] Chamber sensor: " + chamber : "[KD] No chamber sensor found (its name needs chamber, enclosure or cavity in it).")
+      end
+    end
     self.capabilities_loaded = true
     self.build_query()
     self.build_pages()
+  end
+
+  # Klipper has no standard chamber object, only names people choose:
+  # "temperature_sensor chamber", "heater_generic chamber_heater" (the U1
+  # calls its chamber the cavity). 0 = not a chamber. The plain name wins, since
+  # "chamber_heater" may measure the heater itself; then a heater, which
+  # also has a target, before a fan before a sensor.
+  def chamber_rank(obj)
+    var kind = 0
+    if string.startswith(obj, "heater_generic ") kind = 3
+    elif string.startswith(obj, "temperature_fan ") kind = 2
+    elif string.startswith(obj, "temperature_sensor ") kind = 1
+    else return 0 end
+    var name = string.tolower(obj[string.find(obj, " ") + 1 ..])
+    if name == "chamber" || name == "enclosure" || name == "cavity" return kind + 10 end
+    if re.search("chamber|enclosure|cavity", name) != nil return kind end
+    return 0
   end
 
   # Do not infer 'runout' from a sensor that simply lacks loaded filament.
@@ -1192,6 +1291,72 @@ class KlipperDashboard
       end
     end
     self.send_alert("pause", alert)
+  end
+
+  # Short notes that need no hurry: bed cooled down, chamber warm.
+  def note_alert(event_name, label, ink)
+    var alert = {"text": label, "textColor": ink, "durationMs": 6000}
+    if self.sound_milestone alert["sound"] = self.sound_for(self.milestone_sound, event_name) end
+    self.send_alert(event_name, alert)
+  end
+
+  # --- Bed cooled down ----------------------------------------------------
+  # Armed when a followed print ends with the bed warmer than the limit.
+  def arm_cooling()
+    self.cool_armed = self.cool_goal > 0 && self.bed_temp != nil && self.bed_temp > self.cool_goal
+    self.cool_seen = now_ms()
+    self.cool_hits = 0
+  end
+
+  # Two readings in a row, the second one soon: Klipper reads 0 C for a
+  # moment after a restart. After 15 minutes without a reading (printer
+  # switched off) it is old news and stays quiet.
+  def check_cooling()
+    if !self.cool_armed || self.bed_temp == nil return end
+    var now = now_ms()
+    if now - self.cool_seen > 900000
+      self.cool_armed = false
+      return
+    end
+    self.cool_seen = now
+    if self.bed_temp > self.cool_goal
+      self.cool_hits = 0
+      return
+    end
+    self.cool_hits += 1
+    if self.cool_hits < 2
+      self.tick = min(self.tick, 5)
+      return
+    end
+    self.cool_armed = false
+    self.note_alert("bed_cool", "BED COOL", 0x66C8FF)
+  end
+
+  # --- Chamber --------------------------------------------------------------
+  # "CHAMBER READY" once per warm-up, and only after it was seen colder
+  # while something heats: a print, or preheating the bed before one. All
+  # heaters off ends the warm-up, so opening the door does not repeat it.
+  def parse_chamber(values)
+    if self.chamber_name == nil || self.chamber_name == "" return end
+    var c = values.find(self.chamber_name)
+    if !isinstance(c, map) return end
+    var n = c.find("temperature")
+    if n == nil return end
+    self.chamber_temp = num(n)
+    n = c.find("target")
+    self.chamber_target = n != nil ? num(n) : nil
+    if self.chamber_goal <= 0 return end
+    var hot = self.state == "printing" || self.state == "paused" || (self.bed_target != nil && self.bed_target > 0) || (self.chamber_target != nil && self.chamber_target > 0)
+    if !hot
+      self.chamber_fired = false
+      self.chamber_low = self.chamber_temp < self.chamber_goal
+    elif self.chamber_temp < self.chamber_goal
+      self.chamber_low = !self.chamber_fired
+    elif self.chamber_low
+      self.chamber_low = false
+      self.chamber_fired = true
+      self.note_alert("chamber", "CHAMBER READY", 0xFFA040)
+    end
   end
 
   def milestone_alert(label)
@@ -1276,7 +1441,7 @@ class KlipperDashboard
     if file == "" return end
     http.get(self.base + "/server/files/metadata?filename=" + self.encode_name(file),
              / body, status -> self.on_metadata(file, body, status),
-             {"cap": 8192})
+             self.request_opts(8192))
   end
 
   def on_metadata(file, body, status)
@@ -1613,6 +1778,13 @@ class KlipperDashboard
         return
       end
     end
+    if self.show_chamber && self.chamber_target != nil && self.chamber_temp != nil
+      if self.chamber_target >= 30 && self.chamber_target - self.chamber_temp >= 2
+        self.phase_label = "CHAMBER"
+        self.phase_sub = format("%d/%dC", int(self.chamber_temp+0.5), int(self.chamber_target+0.5))
+        return
+      end
+    end
     if self.m117 != ""
       self.phase_label = "PREPARING"
       self.phase_sub = self.m117
@@ -1622,6 +1794,10 @@ class KlipperDashboard
     # particular, do not claim that bed leveling has finished solely
     # because a stage message got old.
     self.phase_sub = "Setting up"
+    # Often a heat soak: the chamber's temperature says how it is going.
+    if self.chamber_label != ""
+      self.phase_sub = self.style == "expressive" ? self.chamber_short : self.chamber_label
+    end
   end
 
   # Shared progress/indeterminate renderer. Both paths use the *same*
@@ -2822,6 +2998,14 @@ class KlipperDashboard
       self.milestone_alert("PRINT 50%")
       return true
     end
+    if self.demo && self.demo_state == "idle" && self.cool_goal > 0
+      self.note_alert("bed_cool", "BED COOL", 0x66C8FF)
+      return true
+    end
+    if self.demo && self.demo_state == "preparing" && self.chamber_goal > 0
+      self.note_alert("chamber", "CHAMBER READY", 0xFFA040)
+      return true
+    end
     # Select steps through the print pages. On every other screen the
     # press goes back to AWTRIX (dismiss an alert, double press = display off).
     if !self.cycling_now() return false end
@@ -3168,7 +3352,11 @@ class KlipperDashboard
       if was != "" && was != "nohost" log("[KD] Moonraker answers again.") end
     elif reason == "auth"
       log(format("[KD] Moonraker refused access (HTTP %d): it requires a login.", status))
-      log("[KD] Add this clock to trusted_clients in moonraker.conf [authorization].")
+      if self.api_key != ""
+        log("[KD] Check the Moonraker API key in this app's settings.")
+      else
+        log("[KD] Add this clock to trusted_clients in moonraker.conf, or enter the API key.")
+      end
     elif reason == "noanswer"
       log("[KD] No answer from " + self.base + " - check address, port and power.")
       if string.find(self.host, ".") < 0 || string.endswith(self.host, ".local")
@@ -3194,6 +3382,7 @@ class KlipperDashboard
       self.page_started = self.finished_at
       self.build_done_text()
       if self.notify_error self.error_alert() end
+      self.arm_cooling()
     end
     self.observed = true
     self.state = "halted"
@@ -3260,6 +3449,7 @@ class KlipperDashboard
         end
       end
     end
+    self.parse_chamber(values)
     var count = 0
     for e : self.extruders
       count = max(count, self.extruder_number(e) + 1)
@@ -3366,6 +3556,12 @@ class KlipperDashboard
     end
     self.heads_bed = self.bed_temp != nil ? format("BED %d", int(self.bed_temp + 0.5)) : "BED --"
     self.heads_active = self.tool_index()
+    self.chamber_label = ""
+    self.chamber_short = ""
+    if self.show_chamber && self.chamber_temp != nil
+      self.chamber_label = format("CHAMBER %dC", int(self.chamber_temp + 0.5))
+      self.chamber_short = format("CH %dC", int(self.chamber_temp + 0.5))
+    end
     # Idle screen: state word and colour, temperatures, last job.
     var gone = self.last_ok == 0 || now_ms() - self.last_ok > max(60000, self.idle_poll * 3000)
     var bt = self.bed_temp != nil ? self.bed_temp : 0
@@ -3415,6 +3611,10 @@ class KlipperDashboard
       end
     elif self.finish_kind == "error"
       self.idle_last = "LAST FAILED"
+    end
+    # While something heats, or with no last job to show, the chamber.
+    if self.chamber_short != "" && !gone && self.klippy_state == "ready" && (heating || self.idle_last == "")
+      self.idle_last = self.chamber_short
     end
     # Link lost: how long ago, and where the print was.
     if self.offline
@@ -3627,8 +3827,17 @@ class KlipperDashboard
       var bx = width() - text_ink_width(self.bed_label)
       if bx < text_width(self.tool_label) + 2 bx = text_width(self.tool_label) + 2 end
       if bx < width() text(bx, 6 + oy, self.bed_label, 0x66C8FF) end
-      text(0, 14 + oy, self.finish_label, 0xFFC050)
-      self.label_beside(0, self.finish_label, oy)
+      # The chamber has this row for the second half of the page's time,
+      # and keeps it while the page slides out.
+      if self.chamber_label != "" && (idx != self.page || now_ms() - self.page_started >= self.page_secs * 500)
+        var ch = self.chamber_label
+        if self.printer_label != "" && !self.label_fits(0, ch) ch = self.chamber_short end
+        text(0, 14 + oy, ch, 0xE0A070)
+        self.label_beside(0, ch, oy)
+      else
+        text(0, 14 + oy, self.finish_label, 0xFFC050)
+        self.label_beside(0, self.finish_label, oy)
+      end
     elif id == 2
       self.draw_heads_page(oy)
     elif id == 3
