@@ -27,6 +27,9 @@ single-head Ender.
 - **After a print:** a finish screen with the print time for 10 minutes.
 - **Between prints** (optional): printer state, temperatures and the last
   job – or why Klipper is not ready (printer off, shutdown, error).
+- **Several printers** (optional): install the script once per printer and
+  give each copy a label, such as "U1", so alerts and screens say which
+  printer they are about. [How to set it up](#more-than-one-printer).
 
 | | |
 |---|---|
