@@ -80,6 +80,8 @@ body:
       label: Recording (the most useful thing you can add)
       description: |
         One download and one command on any computer on your network, with Mainsail or Fluidd – it only reads from the printer. **[How to make a recording](https://github.com/isewise/Klipper-TC002-Script/blob/main/docs/RECORDING.md)**. Then drag the `.jsonl.gz` file in here.
+
+        Everything you attach here is public: please [look through the recording](https://github.com/isewise/Klipper-TC002-Script/blob/main/docs/RECORDING.md#before-you-post-it) first.
   - type: textarea
     id: log
     attributes:

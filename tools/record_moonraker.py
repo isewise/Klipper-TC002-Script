@@ -14,14 +14,20 @@ issue. How to send it: docs/RECORDING.md in
 https://github.com/isewise/Klipper-TC002-Script
 
 What it contains, as one JSON line each:
-  info      Klipper and Moonraker versions (no host names or paths)
+  info      Klipper and Moonraker versions
   status    the Klipper objects the dashboard reads, every --interval seconds
-  console   new lines from Moonraker's console (what Mainsail's console shows)
+  console   lines of Moonraker's console (what Mainsail's console shows) that
+            appear while recording
   metadata  the slicer's details of the printed file (Moonraker's metadata)
   gcode     the first and last 48 KB of the G-code file (start G-code and the
             slicer settings; thumbnails left out) – not the whole file
   frame/log with --awtrix, what an AWTRIX clock showed and logged
-The printer's address is replaced by "printer" unless --keep-address.
+
+Masked before anything is written: network addresses, the login name in paths,
+e-mail addresses, Wi-Fi and host names, and values labelled as a password, key
+or token. --keep-address keeps the printer's own address. This cannot catch
+everything, such as a name in a file name or in a macro's message: look through
+the file before you post it.
 """
 import argparse
 import gzip
@@ -47,6 +53,84 @@ OBJECTS = [
     "mmu",
 ]
 GCODE_PART = 48 * 1024
+
+SECRET = (r"[\w-]*(?:api[_-]?key|passw(?:or)?d|passphrase|passcode|secret|token|psk|ssid"
+          r"|access_?code|webhook(?!s)|print_?host)[\w-]*")
+SECRET_KEY = re.compile("(?i)" + SECRET + r"\Z")
+IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?!\w|\.\d)")
+MASKS = [(re.compile(pattern), new) for pattern, new in (
+    # Links that are a password in themselves (Discord, Telegram...), and logins in links.
+    (r"(?i)https?://[^\s\"']*(?:/webhooks?/|hooks\.slack\.com|api\.telegram\.org/bot)[^\s\"']*", "<hidden>"),
+    (r"://[^/\s:@]+:[^/\s@]+@", "://<hidden>@"),
+    # "password = ..." and the like: the rest of the line, as values may contain spaces.
+    (r"(?i)(\b" + SECRET + r"[\"']?[ \t]*[=:][ \t]*)(?=\S)[^\r\n]+", r"\1<hidden>"),
+    (r"(?i)\b(bearer[ \t]+)\S+", r"\1<hidden>"),
+    # The clock's log: wifi: connected to "name", hostname name.
+    (r"(?im)^([^\r\n\"]*\bwi-?fi\b[^\r\n\"]*)\"[^\r\n]*\"", r'\1"<hidden>"'),
+    (r"(?i)\b(hostname[\"']?[ \t]*[=:]?[ \t]*[\"']?)[\w.-]+", r"\1<hidden>"),
+    # Login names in paths. Windows names may contain spaces.
+    (r"(?i)([\\/]users[\\/]+)[^\\/\r\n\"]+(?=[\\/])", r"\1user"),
+    (r"(?i)([\\/](?:home|users|media)[\\/]+)[^\\/\s\"',;:)]+", r"\1user"),
+    (r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}", "<e-mail>"),
+    (r"(?i)\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b", "<address>"),
+    (r"(?i)(?<![\w:])(?:fe80|f[cd][0-9a-f]{2}|[23][0-9a-f]{3}):(?:[0-9a-f]{0,4}:){1,6}[0-9a-f]{0,4}", "<address>"),
+)]
+LOCAL_NAME = re.compile(r"(?i)\b[\w-]+\.(?:local|lan|fritz\.box)\b")
+# Login and host names that say nothing about anyone; masking them everywhere
+# would only garble what the printer says.
+COMMON_NAMES = {"localhost", "printer", "user", "root", "admin", "klipper", "moonraker", "mainsail", "mainsailos",
+                "fluidd", "fluiddpi", "octopi", "raspberrypi", "raspberry", "orangepi", "bananapi", "debian",
+                "ubuntu", "armbian", "linux", "lava", "snapmaker", "creality", "ender", "ender3", "voron", "biqu",
+                "bigtreetech", "sovol", "qidi", "elegoo", "anycubic", "prusa", "ratos", "extruder", "filament"}
+
+
+class Scrubber:
+    """Masks what identifies a person or their network in everything recorded."""
+
+    def __init__(self, names=(), keep=None):
+        """names: what else to mask wherever it appears, as (name, replacement);
+        keep: an address to leave alone."""
+        self.keep = keep
+        self.names = [(re.compile(r"(?i)(?<![^\W_])" + re.escape(n) + r"(?![^\W_])"), new)
+                      for n, new in names if n and n != keep and len(n) >= 4 and n.lower() not in COMMON_NAMES]
+
+    def address(self, m):
+        # Four numbers starting below 10 are slicer versions rather than addresses.
+        a = m.group()
+        parts = [int(x) for x in a.split(".")]
+        return a if a == self.keep or parts[0] < 10 or max(parts) > 255 else "<address>"
+
+    def text(self, s):
+        for pattern, new in self.names:
+            s = pattern.sub(new, s)
+        for pattern, new in MASKS:
+            s = pattern.sub(new, s)
+        s = LOCAL_NAME.sub(lambda m: m.group() if m.group() == self.keep else "<host>", s)
+        return IPV4.sub(self.address, s)
+
+    def __call__(self, x):
+        if isinstance(x, str):
+            return self.text(x)
+        if isinstance(x, list):
+            return [self(v) for v in x]
+        if isinstance(x, dict):
+            return {k: "<hidden>" if isinstance(v, str) and v and SECRET_KEY.match(k) else self(v)
+                    for k, v in x.items()}
+        return x
+
+
+def names_to_mask(a, printer):
+    """The addresses given on the command line, and the printer's host and login
+    name as Klipper tells them."""
+    names = [(a.printer, "printer")]
+    if a.awtrix:
+        names.append((a.awtrix.split(":")[0], "clock"))
+    names.append((printer.get("hostname"), "<host>"))
+    for field in ("config_file", "klipper_path", "python_path", "log_file"):
+        m = re.match(r"/home/([^/]+)/", printer.get(field) or "")
+        if m:
+            names.append((m.group(1), "user"))
+    return names
 
 
 def get(url, timeout=6, raw=False, headers=None):
@@ -87,6 +171,8 @@ def gcode_part(base, filename, head):
     if data is None:
         return None
     text = data[:GCODE_PART * 2].decode("utf-8", "replace")
+    # Without the line the cut went through: half a line may hide what to mask.
+    text = text[:text.rfind("\n") + 1] if head else text[text.find("\n") + 1:]
     return re.sub(r"(?ms)^; *thumbnail[^\n]* begin.*?^; *thumbnail[^\n]* end[^\n]*\n?", "", text)
 
 
@@ -123,7 +209,7 @@ def main():
     started = time.time()
     seen_active = False
     ended_at = None
-    last_console = 0.0
+    last_console = None
     last_state = None
     last_file = None
     last_note = 0.0
@@ -132,11 +218,13 @@ def main():
           % (server.get("moonraker_version", "?"), printer.get("software_version", "?"), n_objects))
     print("Recording to %s. Waiting for a print to start - Ctrl+C stops and saves." % out_path, flush=True)
 
+    scrub = Scrubber(names_to_mask(a, printer), keep=a.printer if a.keep_address else None)
+
     with opener(out_path, "wt", encoding="utf-8") as out:
         def write(kind, **data):
-            out.write(json.dumps({"t": round(time.time(), 3), "kind": kind, **data}) + "\n")
+            out.write(json.dumps({"t": round(time.time(), 3), "kind": kind, **scrub(data)}) + "\n")
 
-        write("start", printer=shown, query=query.replace(base, shown), tool="record_moonraker 2")
+        write("start", printer=shown, query=query.replace(base, shown), tool="record_moonraker 3")
         write("info", moonraker=server.get("moonraker_version"), api=server.get("api_version_string"),
               klippy_state=server.get("klippy_state"), klipper=printer.get("software_version"))
         try:
@@ -173,11 +261,15 @@ def main():
                             print(time.strftime("%H:%M:%S"), "recording... %d%%" % round(pct * 100), flush=True)
                     elif seen_active and ended_at is None:
                         ended_at = time.time()
-                store = get(base + "/server/gcode_store?count=100").get("result", {}).get("gcode_store", [])
-                new = [e for e in store if e.get("time", 0) > last_console]
-                if new:
-                    write("console", entries=new)
-                    last_console = max(e.get("time", 0) for e in new)
+                store = get(base + "/server/gcode_store?count=100").get("result", {}).get("gcode_store")
+                if store is not None:
+                    newest = max((e.get("time", 0) for e in store), default=0)
+                    if last_console is None:
+                        last_console = newest  # skip what was there before
+                    new = [e for e in store if e.get("time", 0) > last_console]
+                    if new:
+                        write("console", entries=new)
+                        last_console = newest
                 if a.awtrix:
                     scr = get("http://%s/api/v1/display/screen" % a.awtrix)
                     if "pixels" in scr:
@@ -193,7 +285,8 @@ def main():
                 time.sleep(max(0.0, a.interval - (time.time() - t0)))
         except KeyboardInterrupt:
             print("\nStopped.", flush=True)
-    print("Saved %s. Attach it to your GitHub issue - see docs/RECORDING.md." % out_path)
+    print("Saved %s. GitHub issues are public: look through the file before you attach it\n"
+          "(how: \"Before you post it\" in docs/RECORDING.md)." % out_path)
     if not seen_active:
         print("Note: no print was seen, so the recording only shows the idle printer.")
 
