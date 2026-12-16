@@ -70,6 +70,10 @@ Built for multi-head printers – tool changers, IDEX, the Snapmaker U1, 8- and
    printer a fixed address in your router.
 3. Start a print. The app joins the rotation while printing.
 
+**More than one printer?** Rename this copy on the **Scripts** tab, install
+the script again, and give each copy a **Printer label** in its settings.
+Alerts and screens then say which printer they are about: "PRINT PAUSED - U1".
+
 To see every screen without printing, turn on **Preview without printing**
 and pick a **Preview state**; press select to try that state's alert.
 

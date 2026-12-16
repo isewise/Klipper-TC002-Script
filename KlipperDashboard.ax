@@ -5,6 +5,7 @@
 # @display  52x16
 # @config   host      text   "Printer IP address" default="" group="Connection" help="Moonraker's IP address without http://, e.g. 192.168.1.50. Names ending in .local do not work."
 # @config   port      number "Moonraker port" default=7125 min=1 max=65535 group="Connection" help="7125 for Moonraker. 80 also works when Mainsail or Fluidd serves the printer."
+# @config   label     text   "Printer label" default="" maxlen=12 hint=U1 group="Connection" help="Running this script more than once? Give each copy a label, so alerts say which printer it is."
 # @config   poll      number "Refresh interval" default=8 min=3 max=60 unit=s group="Connection" help="How often to ask the printer for news during a print."
 # @config   idle_poll number "Idle refresh interval" default=30 min=10 max=300 unit=s group="Connection" help="Used while no print runs or the printer is off, to keep the shared HTTP queue free."
 # @config   style     select "Look" default=expressive options=minimal,standard,expressive group="Display" help="Minimal: static. Standard: glow and page slides. Expressive: adds stage art and a printer scene."
@@ -41,6 +42,11 @@
 #  WARNING: once you edit this script, AWTRIX stops offering you Hub
 #  updates for it. To get a newer version later, install it again from
 #  the Hub and redo your edits. Keep a copy of your changes.
+# ======================================================================
+#  MORE THAN ONE PRINTER: install this script once per printer, each copy
+#  under its own name, and give every copy a "Printer label" in its
+#  settings (e.g. U1). Alerts and screens then say which printer they are
+#  about: "PRINT PAUSED - U1". Without a label nothing changes.
 # ======================================================================
 #  CONNECTION TROUBLESHOOTING - the clock's Log tab shows [KD] lines:
 #  "No answer from http://...": check the printer address and port.
@@ -106,6 +112,7 @@ class KlipperDashboard
   var klippy_state, klippy_note, idle_x, home_seen, kamp_nx, kamp_ny
   var meta_lh, meta_flh, z_hist, zprobe_seen, heads_bed, heads_active, z_layer, layer_from_z
   var wifi_x, wifi_y, wifi_r, rnd, cele_kind, cele_at, cele_text, cele_cols, last_draw, cele_palette
+  var printer_label, label_scroll
 
   def init()
     # ------------------------------------------------------------------
@@ -159,6 +166,12 @@ class KlipperDashboard
     # ------------------------------------------------------------------
 
     self.host = store.get("host")
+    # Names this copy's printer in alerts and on its screens; "" = off.
+    var name = re.search("^ *(.*[^ ]) *$", store.get("label", ""))
+    self.printer_label = name != nil ? name[1] : ""
+    # AWTRIX keeps a scrolling text's position while it is not drawn. A
+    # change of options starts it over, so a label's turns alternate these.
+    self.label_scroll = [{"gap": 8}, {"gap": 9}]
     self.base = format("http://%s:%d", self.host, int(store.get("port")))
     self.poll_sec = max(3, int(store.get("poll")))
     self.idle_poll = max(self.poll_sec, min(300, int(store.get("idle_poll"))))
@@ -991,7 +1004,7 @@ class KlipperDashboard
       if self.notify_tool && old_index != self.tool_index()
         # Same T/H numbering as the screen, plus the head's material if known.
         var kind = self.material_for_tool(self.tool_index())
-        notify({"text": self.compact_tool_name() + (kind != "" ? " " + kind : ""), "textColor": 0x66CCFF, "durationMs": 3500})
+        notify(self.labelled({"text": self.compact_tool_name() + (kind != "" ? " " + kind : ""), "textColor": 0x66CCFF, "durationMs": 3500}))
       end
     end
     self.prev_layer = self.layer
@@ -1060,7 +1073,7 @@ class KlipperDashboard
     if self.offline_failures >= 3 && !self.offline
       self.offline = true
       if self.notify_offline
-        notify({"text": "PRINTER OFFLINE", "textColor": 0xFF6544, "durationMs": 7000})
+        notify(self.labelled({"text": "PRINTER OFFLINE", "textColor": 0xFF6544, "durationMs": 7000}))
       end
     end
   end
@@ -1138,10 +1151,22 @@ class KlipperDashboard
     return {"rtttl": value}
   end
 
+  # With a printer label, an alert ends in it: "PRINT PAUSED - U1". repeat
+  # keeps the alert up until the text has scrolled through once, so the
+  # label is never cut off. Without a label the alert is left as it is.
+  def labelled(payload)
+    if self.printer_label != ""
+      payload["text"] = payload["text"] + " - " + self.printer_label
+      payload["repeat"] = 1
+    end
+    return payload
+  end
+
   # notify() refuses a payload whose sound is malformed. Never lose the
   # alert itself to a bad custom melody: resend it silently.
   def send_alert(event_name, payload)
     var accepted = false
+    self.labelled(payload)
     try
       accepted = notify(payload)
       if !accepted && payload.find("sound") != nil
@@ -2056,9 +2081,10 @@ class KlipperDashboard
     var label = self.layer_label
     if text_ink_width(label) > width() - 18 label = "PRINTING" end
     text(18, oy + 6, label, 0x60CDFF)
-    var eta = self.eta_label
+    var eta = self.eta_for_label(18)
     if text_ink_width(eta) > width() - 18 eta = self.pct_label end
     text(18, oy + 14, eta, paused ? 0xFFB000 : 0xFFC050)
+    self.label_beside(18, eta, oy)
   end
 
   def draw_preparation()
@@ -2084,7 +2110,9 @@ class KlipperDashboard
       else
         text(16, 6, name, head_color)
       end
-      if text_ink_width(self.phase_sub) > width() - 16
+      if self.place_label(16, name, 4000) < 0
+        # The label has this row for a moment.
+      elif text_ink_width(self.phase_sub) > width() - 16
         scroll_text(16, 14, width() - 16, self.phase_sub, 0xFFF0DC)
       else
         text(16, 14, self.phase_sub, 0xFFF0DC)
@@ -2099,7 +2127,9 @@ class KlipperDashboard
     else
       text(0, 6, self.phase_label, head_color)
     end
-    if text_ink_width(self.phase_sub) > width()
+    if self.place_label(0, self.phase_label, 4000) < 0
+      # The label has this row for a moment.
+    elif text_ink_width(self.phase_sub) > width()
       scroll_text(0, 14, width(), self.phase_sub, 0xFFF0DC)
     else
       text(0, 14, self.phase_sub, 0xFFF0DC)
@@ -2655,7 +2685,8 @@ class KlipperDashboard
   # Rockets rise with a short trail and burst: a white flash, then 20
   # sparks thrown out at uneven angles and speeds, pulled down by gravity,
   # fading and twinkling out. A finished print fires three rockets and then
-  # drifts confetti; a progress alert fires two. The text fades in on top.
+  # drifts confetti; a progress alert fires two. The text fades in on top,
+  # with the printer label, if there is one, on the line above it.
   def draw_celebration()
     var t = (now_ms() - self.cele_at) / 1000.0
     var done = self.cele_kind == "done"
@@ -2724,6 +2755,10 @@ class KlipperDashboard
         text(x, 14, self.cele_text, self.shade(ink, int(100 * tf)))
       else
         ramp_text(x, 14, self.cele_text, self.cele_palette, 0, 0.5)
+      end
+      if self.printer_label != ""
+        # scroll_text centres a label that fits.
+        scroll_text(0, 6, width(), self.printer_label, self.shade(0xFFFFFF, int(100 * tf)))
       end
     end
   end
@@ -3005,6 +3040,68 @@ class KlipperDashboard
     end
   end
 
+  # --- Printer label ----------------------------------------------------
+  # Screens with a status word on the upper row (finished, error, offline,
+  # idle, preparing), text starting at column x. A short label stands beside
+  # the word. One that does not fit there takes the first turn on the lower
+  # row, and the row's own text has the next 'rest' ms. Returns -1 during
+  # the label's turn, otherwise the time to pick the lower row's text by.
+  def place_label(x, word, rest)
+    var t = now_ms()
+    var label = self.printer_label
+    if label == "" return t end
+    if self.label_fits(x, word)
+      text(width() - text_ink_width(label), 6, label, 0xFFFFFF)
+      return t
+    end
+    var turn = self.label_turn_ms(width() - x)
+    var at = t % (turn + rest)
+    if at >= turn return at - turn end
+    self.draw_label(x, 14, int(t / (turn + rest)) % 2)
+    return -1
+  end
+
+  # The lower row of a finished, error, offline or idle screen: a and b take
+  # turns of ms each, after the label if it has no room beside the word.
+  def draw_status_rows(x, word, a, b, ms, ink)
+    var t = self.place_label(x, word, (b != "" ? 2 : 1) * ms)
+    if t >= 0 text(x, 14, b != "" && int(t / ms) % 2 == 1 ? b : a, ink) end
+  end
+
+  # Room for the label at the right edge, after 'before' starting at x?
+  def label_fits(x, before)
+    return x + text_ink_width(before) + 3 + text_ink_width(self.printer_label) <= width()
+  end
+
+  # Print pages: the label at the right of the lower row, if it fits there.
+  def label_beside(x, before, oy)
+    if self.printer_label != "" && self.label_fits(x, before)
+      text(width() - text_ink_width(self.printer_label), 14 + oy, self.printer_label, 0xFFFFFF)
+    end
+  end
+
+  # "ETA 1h02m", or just "1h02m" when that makes room for the label.
+  def eta_for_label(x)
+    if self.printer_label != "" && !self.label_fits(x, self.eta_label) && self.label_fits(x, self.eta_short)
+      return self.eta_short
+    end
+    return self.eta_label
+  end
+
+  # A label too wide for its space scrolls, and needs a longer turn.
+  def label_turn_ms(room)
+    return text_ink_width(self.printer_label) > room ? 3000 : 2500
+  end
+
+  # The label on a row of its own. 'run' alternates 0 and 1 between turns.
+  def draw_label(x, y, run)
+    if text_ink_width(self.printer_label) > width() - x
+      scroll_text(x, y, width() - x, self.printer_label, 0xFFFFFF, self.label_scroll[run])
+    else
+      text(x, y, self.printer_label, 0xFFFFFF)
+    end
+  end
+
   # --- Finish screen ----------------------------------------------------
   def showing_done()
     if self.finish_kind == "" return false end
@@ -3032,7 +3129,7 @@ class KlipperDashboard
     if self.finish_kind == "error"
       self.draw_warning_art()
       text(18, 6, "ERROR", 0xFF6370)
-      text(18, 14, self.done_line2, 0xFFE5D4)
+      self.draw_status_rows(18, "ERROR", self.done_line2, "", 2500, 0xFFE5D4)
       progress(self.pct, 0xC0303F, 0x2A0D12)
       return
     end
@@ -3056,7 +3153,7 @@ class KlipperDashboard
     else
       text(18, 6, "DONE", 0x44EE99)
     end
-    text(18, 14, int(t / 2500) % 2 == 0 ? self.done_line : self.done_line2, 0xD9FFE8)
+    self.draw_status_rows(18, "DONE", self.done_line, self.done_line2, 2500, 0xD9FFE8)
     self.draw_comet_bar(100, 0x44EE99, false)
   end
 
@@ -3418,9 +3515,7 @@ class KlipperDashboard
       i += 1
     end
     text(17, 6, "OFFLINE", 0xFF6544)
-    var line = self.link_line1
-    if int(t / 2500) % 2 == 1 && self.link_line2 != "" line = self.link_line2 end
-    text(17, 14, line, 0xFFBB77)
+    self.draw_status_rows(17, "OFFLINE", self.link_line1, self.link_line2, 2500, 0xFFBB77)
   end
 
   # --- Idle -------------------------------------------------------------------
@@ -3446,9 +3541,7 @@ class KlipperDashboard
       pixel(13, 1, self.shade(self.idle_color, glow))
     end
     text(x, 6, self.idle_status, self.idle_color)
-    var line = self.idle_temps
-    if self.idle_last != "" && int(t / 3000) % 2 == 1 line = self.idle_last end
-    text(x, 14, line, 0xD9E4EC)
+    self.draw_status_rows(x, self.idle_status, self.idle_temps, self.idle_last, 3000, 0xD9E4EC)
   end
 
   # Self-contained caution graphic. The fill is deliberately darker than
@@ -3489,16 +3582,35 @@ class KlipperDashboard
       end
       text(0, 6 + oy, left, 0x44CCFF)
       text(width() - text_ink_width(self.pct_label), 6 + oy, self.pct_label, ink)
-      var bottom = self.eta_label
-      if self.state == "paused" && self.pause_reason != "" bottom = self.pause_reason end
+      var bottom = self.eta_for_label(0)
+      var room = width()
+      var tag = ""
+      if self.state == "paused"
+        # A paused print waits for someone: the reason and the label take
+        # turns on this row.
+        if self.printer_label != ""
+          var turn = self.label_turn_ms(width())
+          var t = now_ms()
+          if t % (turn + 2500) < turn
+            self.draw_label(0, 14 + oy, int(t / (turn + 2500)) % 2)
+            return
+          end
+        end
+        bottom = self.pause_reason != "" ? self.pause_reason : self.eta_label
+      elif self.printer_label != "" && self.label_fits(0, bottom)
+        # The label first; the tool badge then needs to fit beside it, with
+        # enough space around the label to read it as a word of its own.
+        tag = self.printer_label
+        room -= text_ink_width(tag) + 5
+      end
       var right = ""
       if self.show_active_tool && self.active_tool_label != ""
         right = self.active_tool_label
         # Try compact ETA first if the tool would collide with its text.
         # Suppress the tool badge if the ETA/pause message still doesn't fit.
-        if text_ink_width(bottom) + text_ink_width(right) + 2 > width()
+        if text_ink_width(bottom) + text_ink_width(right) + 2 > room
           var shorter = bottom == self.eta_label ? self.eta_short : bottom
-          if text_ink_width(shorter) + text_ink_width(right) + 2 <= width()
+          if text_ink_width(shorter) + text_ink_width(right) + 2 <= room
             bottom = shorter
           else
             right = ""
@@ -3507,12 +3619,16 @@ class KlipperDashboard
       end
       text(0, 14 + oy, bottom, self.state == "paused" ? 0xFFB000 : 0xFFC050)
       if right != "" text(width() - text_ink_width(right), 14 + oy, right, self.active_color >= 0 ? self.active_color : 0x66CCFF) end
+      if tag != ""
+        text(width() - text_ink_width(tag) - (right != "" ? text_ink_width(right) + 3 : 0), 14 + oy, tag, 0xFFFFFF)
+      end
     elif id == 1
       text(0, 6 + oy, self.tool_label, 0xFF9060)
       var bx = width() - text_ink_width(self.bed_label)
       if bx < text_width(self.tool_label) + 2 bx = text_width(self.tool_label) + 2 end
       if bx < width() text(bx, 6 + oy, self.bed_label, 0x66C8FF) end
       text(0, 14 + oy, self.finish_label, 0xFFC050)
+      self.label_beside(0, self.finish_label, oy)
     elif id == 2
       self.draw_heads_page(oy)
     elif id == 3
@@ -3523,7 +3639,15 @@ class KlipperDashboard
       else
         text(0, 6 + oy, self.file_label, 0x44CCFF)
       end
-      text(0, 14 + oy, self.eta_label, 0xFFC050)
+      # Every label has a place here: a long one replaces the ETA, which the
+      # main page shows too.
+      var eta = self.eta_for_label(0)
+      if self.printer_label != "" && !self.label_fits(0, eta)
+        self.draw_label(0, 14 + oy, 0)
+      else
+        text(0, 14 + oy, eta, 0xFFC050)
+        self.label_beside(0, eta, oy)
+      end
     elif id == 4
       # A swatch of the active filament's colour, when the job says it.
       var mx = 0
@@ -3542,6 +3666,7 @@ class KlipperDashboard
         else text(0, 14 + oy, self.used_label, 0xFFC050) end
       else
         text(0, 14 + oy, self.used_label, 0xFFC050)
+        self.label_beside(0, self.used_label, oy)
       end
     else
       self.draw_printer_scene(oy)

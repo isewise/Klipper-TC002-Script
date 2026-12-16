@@ -69,6 +69,36 @@ Accuracy notes:
 3. Start a print. The app joins the rotation when a print starts and leaves
    it afterwards (or stays, with **Show when idle**).
 
+### More than one printer
+
+Install the script once per printer. Each copy has its own settings and
+takes its own turn on the clock.
+
+1. On the **Scripts** tab, rename the copy you have, for example to
+   `KlipperU1`. It keeps its settings. Without this step, the second install
+   would replace the first.
+2. Install the script again, the same way as the first time.
+3. In each copy's settings, enter that printer's address and a **Printer
+   label** of up to 12 characters, such as `U1` or `Ender`. The **Apps** tab
+   lists every copy as "Klipper Dashboard"; open the settings to see which
+   printer a copy belongs to.
+
+**Give every copy a label.** Without one, all copies show the same "PRINT
+PAUSED" and you cannot tell which printer needs you. With one, alerts read
+"PRINT PAUSED - U1", and the label also appears on the fireworks, the
+preparation steps, the print pages and the finished, error, offline, paused
+and idle screens.
+
+Short labels work best. Two or three characters fit beside the other details
+almost everywhere. A longer label takes turns with the details, and while
+printing it may only fit on the file page, where it replaces the ETA. The
+all-heads page has no room for a label.
+
+If two prints finish within a few seconds of each other, the second one's
+fireworks replace the first's; both finish screens still follow.
+
+### Preview
+
 To see every screen without printing, turn on **Preview without printing**
 and pick a **Preview state**. Press select to test that state's alert.
 
@@ -76,7 +106,7 @@ and pick a **Preview state**. Press select to test that state's alert.
 
 | Group | Settings |
 |---|---|
-| Connection | Printer IP address, port, refresh interval, idle refresh interval |
+| Connection | Printer IP address, port, printer label (for [more than one printer](#more-than-one-printer)), refresh interval, idle refresh interval |
 | Display | Look (minimal / standard / expressive – the default, with a drawing for each step), progress colour, seconds per page, material page, show when idle, tool labels (T0… or H1…), filament units |
 | Progress | Show preparation stages, ETA calculation |
 | Alerts | Print finished, failed, paused or filament out, progress alerts, tool changes, printer lost mid-print, alert sounds |

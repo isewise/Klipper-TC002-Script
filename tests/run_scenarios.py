@@ -36,6 +36,7 @@ BASE_CFG = {
     "notify_done": True, "notify_error": True, "notify_pause": True,
     "milestones": "all", "notify_tool": False, "offline_alert": True,
     "sounds": "all", "debug": True, "show_idle": False, "demo": False,
+    "label": "",
 }
 
 COMMON = ["--standby-secs", "8", "--hold-secs", "15", "--prep-speed", "8", "--speed", "60",
@@ -50,6 +51,8 @@ SCENARIOS = [
                     "--event-at", "0.3", "--pause-secs", "45"], {"notify_tool": True, "sounds": "failures"}),
     ("pause_single", ["--profile", "single", "--scenario", "pause", "--event-at", "0.3",
                       "--pause-secs", "45"], {}),
+    ("pause_label", ["--profile", "single", "--scenario", "pause", "--event-at", "0.3",
+                     "--pause-secs", "45"], {"label": "U1"}),
     ("pause_nolayer", ["--profile", "single", "--no-layer-info", "--scenario", "pause", "--event-at", "0.3",
                        "--pause-secs", "45"], {"milestones": "off"}),
     ("error", ["--profile", "toolchanger", "--scenario", "error", "--event-at", "0.5",

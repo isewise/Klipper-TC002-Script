@@ -2,6 +2,15 @@
 
 Each release on GitHub and the AWTRIX Hub. The newest is at the top.
 
+## Unreleased
+
+- **More than one printer:** install the script once per printer and give
+  each copy a **Printer label** (a new setting), such as "U1". Alerts then
+  say which printer they are about – "PRINT PAUSED - U1" – and so do the
+  fireworks, the preparation steps, the print pages and the finished, error,
+  offline, paused and idle screens.
+  Without a label, everything stays as it was.
+
 ## 1.0.1 – 2026-11-17
 
 - **Fireworks for black and dark filaments:** black and grey prints now
