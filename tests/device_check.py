@@ -17,6 +17,7 @@ HTTP API only. Three parts, in order:
   python3 tests/device_check.py --clock 192.168.1.60
   python3 tests/device_check.py --clock 192.168.1.60 --live
   python3 tests/device_check.py --clock 192.168.1.60 --live --skip-preview
+  python3 tests/device_check.py --clock 192.168.1.60 --live --label U1
   python3 tests/device_check.py --clock 192.168.1.60 --auth user:pass ...
 
 The script is installed on the clock first (--no-install to test the copy
@@ -40,7 +41,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import screen  # noqa: E402
 
-APP = "KlipperDashboard"
+SCRIPT = os.path.join(ROOT, "KlipperDashboard.ax")
+APP = "KlipperDashboard"  # the name it is installed under (--app)
 STATES = ["printing", "preparing", "heating_bed", "heating_nozzle", "homing", "bed_mesh",
           "loading_filament", "priming", "paused", "filament_out", "complete", "error",
           "milestone", "idle", "offline"]
@@ -90,7 +92,7 @@ class Logs:
     def poll(self):
         d = self.clock.req("GET", "/api/v1/logs?after=%d" % self.after)
         self.after = d.get("next", self.after)
-        new = [l for l in d.get("lines", []) if "KlipperDashboard" in l]
+        new = [l for l in d.get("lines", []) if "[script:%s]" % APP in l]
         self.script_lines += new
         return new
 
@@ -102,27 +104,31 @@ def problems(lines):
 
 
 def sample(clock, logs, secs, out, label, frames, frame_at=None):
-    """Sample fps once a second for secs; keep one frame."""
+    """Sample once a second for secs; keep one frame. The frame rate counts
+    only while our app is on the display, not the other apps in the rotation."""
     fps, mem = [], []
     frame_at = secs / 2 if frame_at is None else frame_at
     t0 = time.monotonic()
     grabbed = False
     while time.monotonic() - t0 < secs:
         d = clock.device()
-        fps.append(d.get("fps", 0))
+        if d.get("currentApp") == APP:
+            fps.append(d.get("fps", 0))
         mem.append(d.get("freeHeapBytes"))
         if not grabbed and time.monotonic() - t0 >= frame_at:
             scr = clock.req("GET", "/api/v1/display/screen")
             frames.append(scr["pixels"])
             grabbed = True
         new = logs.poll()
-        out.write(json.dumps({"label": label, "t": round(time.monotonic() - t0, 1), "fps": fps[-1],
+        out.write(json.dumps({"label": label, "t": round(time.monotonic() - t0, 1), "fps": d.get("fps", 0),
                               "free": mem[-1], "app": d.get("currentApp"), "logs": new}) + "\n")
         time.sleep(max(0.0, 1.0 - (time.monotonic() - t0) % 1.0))
     return fps, mem
 
 
 def fps_line(label, fps):
+    if not fps:
+        return "  %-28s not on the display" % label
     steady = fps[2:] or fps  # the first seconds include the app switch
     avg = sum(steady) / max(1, len(steady))
     flag = "ok" if min(steady) >= 38 else ("slow" if min(steady) < 32 else "dips")
@@ -130,16 +136,20 @@ def fps_line(label, fps):
 
 
 def main():
+    global APP
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--clock", required=True, help="the clock's IP address (optionally :port)")
+    ap.add_argument("--app", default=APP, help="the script's name on the clock's Scripts tab (default: %(default)s)")
     ap.add_argument("--auth", help="user:password, if the clock's web server has a password")
     ap.add_argument("--secs", type=float, default=12, help="seconds per preview state")
     ap.add_argument("--no-install", action="store_true")
     ap.add_argument("--skip-preview", action="store_true")
     ap.add_argument("--live", action="store_true", help="also run a fake 9-head printer on this computer")
+    ap.add_argument("--label", default="", help="test with this printer label, e.g. U1 (default: none)")
     ap.add_argument("--live-port", type=int, default=17125)
     ap.add_argument("--out", default=os.path.join(ROOT, "tests", "out"))
     a = ap.parse_args()
+    APP = a.app
 
     clock = Clock(a.clock, a.auth)
     outdir = os.path.join(a.out, time.strftime("device_%Y%m%d_%H%M%S"))
@@ -159,7 +169,7 @@ def main():
 
     logs = Logs(clock)
     if not a.no_install:
-        res = clock.req("PUT", "/api/v1/apps/script/" + APP, raw=open(os.path.join(ROOT, APP + ".ax"), "rb").read(),
+        res = clock.req("PUT", "/api/v1/apps/script/" + APP, raw=open(SCRIPT, "rb").read(),
                         timeout=30)
         if not res.get("ok"):
             raise SystemExit("install failed: %s" % res)
@@ -185,7 +195,7 @@ def main():
             for style, state in runs:
                 label = "%s %s" % (style, state)
                 clock.show({"demo": True, "demo_state": state, "style": style, "show_idle": True,
-                            "debug": False})
+                            "debug": False, "label": a.label})
                 time.sleep(1.5)
                 secs = max(a.secs, 20) if state == "printing" else a.secs  # a full page cycle
                 fps, mem = sample(clock, logs, secs, samples, label, frames)
@@ -204,11 +214,14 @@ def main():
                  "--tool-every", "12", "--scenario", "full"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             frames = []
+            logs.poll()
+            before = len(logs.script_lines)  # earlier lines are about the user's own printer
             try:
                 time.sleep(1)
                 clock.show({"demo": False, "host": me, "port": a.live_port, "poll": 3, "idle_poll": 10,
                             "style": "expressive", "show_idle": True, "debug": True, "notify_done": True,
-                            "notify_tool": True, "milestones": "half", "sounds": "off"})
+                            "notify_tool": True, "milestones": "half", "sounds": "off",
+                            "label": a.label})
                 t0 = time.monotonic()
                 fps_all, free_all, seen_print, phase = [], [], False, None
                 while time.monotonic() - t0 < 900:
@@ -229,8 +242,8 @@ def main():
                 if free_all:
                     say("  free memory: start %d, lowest %d, end %d bytes" % (
                         free_all[0], min(free_all), free_all[-1]))
-                kd = [l for l in logs.script_lines if "[KD]" in l]
-                if any("No answer" in l for l in kd):
+                kd = [l for l in logs.script_lines[before:] if "[KD]" in l]
+                if any("No answer from http://%s:%d " % (me, a.live_port) in l for l in kd):
                     say("  The clock could not reach this computer on port %d: check its firewall "
                         "(e.g. sudo ufw allow %d/tcp)." % (a.live_port, a.live_port))
                 for l in kd:
@@ -251,7 +264,7 @@ def main():
         heap = [l for l in logs.script_lines if "vm heap" in l]
         if heap:
             say("Last memory line: " + heap[-1][heap[-1].index("vm heap"):])
-        slow = [lbl for lbl, f in results if min(f[2:] or f) < 38]
+        slow = [lbl for lbl, f in results if f and min(f[2:] or f) < 38]
         say("Frame rate: " + ("every screen at 38 fps or more" if not slow else "dips on: " + ", ".join(slow)))
         say("Settings restored. Results in " + outdir)
         open(os.path.join(outdir, "report.txt"), "w").write("\n".join(report) + "\n")
