@@ -10,7 +10,9 @@ Printer profiles (--profile):
   single       one extruder, classic probe, M117 stage messages
   toolchanger  4 heads (extruder..extruder3), one filament sensor per head
   u1           Snapmaker U1 style: 4 heads, print_task_config slots, console
-               action codes (formats are a best guess, verify on a real U1)
+               action codes. Messages worded as in the U1 recording in
+               tests/recordings; its print had no loading or priming step,
+               so when those two codes are sent is a guess
   voron        one extruder, quad_gantry_level, scanning probe (Beacon-style:
                no per-point probe output during the mesh), no M117
   ztilt        one extruder, z_tilt levelling, classic probe, no M117
@@ -298,7 +300,9 @@ class Sim:
             i = self.probes_sent
             x, y = where(i)
             z = 0.02 * ((i * 7) % 5 - 2)
-            if self.a.old_probe_format:
+            if self.p.get("u1"):
+                self.console_push("// probe at x: %.3f, y: %.3f is z=%.6f" % (x, y, z))
+            elif self.a.old_probe_format:
                 self.console_push("probe at %.3f,%.3f is z=%.6f" % (x, y, z))
             else:  # Klipper 0.13+
                 self.console_push("// probe: at %.3f,%.3f bed will contact at z=%.6f" % (x, y, z))
@@ -313,19 +317,24 @@ class Sim:
         labels = {"heat_bed": "Heating bed", "heat_nozzle": "Heating nozzle", "load": "Loading filament",
                   "homing": "Homing", "level": "Leveling gantry", "mesh": "Bed mesh", "prime": "Priming"}
         self.display = labels.get(name, "") if self.p["m117"] else ""
+        if u1 and name in ("homing", "prime", None):
+            # The U1 ends each named step (loading, mesh, priming) with IDLE.
+            if name == "prime":
+                self.console_push("// Mesh Bed Leveling Complete")
+            self.console_push("// Success: Set action code IDLE")
         if name == "homing" and u1:
-            self.console_push("// homing: trigger_mcu_pos=1234 (illustrative)")
+            self.console_push("// trigger_mcu_pos: {'stepper_y': 51906, 'stepper_x': -51906}")
         elif name == "mesh":
             if u1:
-                self.console_push("// action:BED_LEVELING")
+                self.console_push("// Success: Set action code BED_LEVELING")
         elif name == "load":
             if u1:
-                self.console_push("// action:PRINT_AUTO_FEEDING")
+                self.console_push("// Success: Set action code PRINT_AUTO_FEEDING")
             elif self.p.get("gates"):
                 self.console_push("MMU: Loading gate 0 to nozzle")
                 self.changing_until = time.monotonic() + 12 / max(self.a.prep_speed, 0.01)
         elif name == "prime" and u1:
-            self.console_push("// action:PRINT_PREEXTRUDING")
+            self.console_push("// Success: Set action code PRINT_PREEXTRUDING")
 
     def pause(self):
         if self.phase in ("print", "prep"):
@@ -344,7 +353,7 @@ class Sim:
             self.sensors = [True] * self.p["tools"]
             self.phase = "print" if self.prep_t >= self.prep_total else "prep"
             if self.p.get("u1"):
-                self.console_push("// action:PRINT_RESUMING")
+                self.console_push("// Success: Set action code PRINT_RESUMING")
 
     def end(self, phase, message=""):
         self.phase = phase
