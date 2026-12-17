@@ -123,9 +123,9 @@ class KlipperDashboard
   var wifi_x, wifi_y, wifi_r, rnd, cele_kind, cele_at, cele_text, cele_cols, last_draw, cele_palette
   var printer_label, label_scroll
   var api_key, pause_repeat, pause_alerted
-  var cool_goal, cool_armed, cool_seen, cool_hits
+  var cool_goal, cool_armed, cool_seen, cool_hits, cool_icon
   var show_chamber, chamber_goal, chamber_name, chamber_temp, chamber_target
-  var chamber_low, chamber_fired, chamber_label, chamber_short
+  var chamber_low, chamber_fired, chamber_icon, chamber_label, chamber_short
 
   def init()
     # ------------------------------------------------------------------
@@ -232,6 +232,13 @@ class KlipperDashboard
       "...G..MMM..G....",
       "....GGGGGGG....."
     ]
+    # The CHAMBER READY alert's icon: the printer of draw_homing_art, warm air
+    # rising in it, then the check. Alerts can show an image only, so this is
+    # a small GIF, drawn by tools/alert_icons.py.
+    self.chamber_icon = "data:image/gif;base64,R0lGODlhEAAQAPMAAAAAAJq0x9jr9HCJniQ5S7TI0zlRYXCJnVNsfDwaCiAOBoo+HPqCO//Qel31rdn/6CH/C05FVFNDQVBFMi4wAwEAAAAh+QQEDQAAACwAAAAAEAAQAAAEVRAEEaq9FYBBuv/doA1KaZ6luCmL2ZavSrKu2SgyXJcMPtK6oCyxSBgbRqJxqDQykkVm0ThVDpFU6HKU7HplhbB4HFYBDAYEep1GawCHuHw+f9vv9wgAIfkEBA0AAAAsAAAAABAAEAAABFYQBBGqvRWAQbr/3aANSmmepbgpi9mWTTqWL2syikratJvPtVjvt0ksEkgG0ojUIY/P5dGZaEivTmV0S116l7qCeEwWqwAGAyLNVqc1gIN8TqfD73h8BAAh+QQEDQAAACwAAAAAEAAQAAAEVBAEEaq9FYBBuv/doA1KaZ6luCmL2ZavSrJuLcNmY490ydQKWWKRKBKNRWGiURw2iUrGcyo8OovMhLLJbcoK4LAYrAIYDIizGn3WAA7wuFzurtvtEQAh+QQEDQAAACwAAAAAEAAQAAAEVxAEEaq9FYBBuv/doA1KaZ6luCmL2ZavSrJm4yoybDJ3/tI63CjRSBgXxgQyITMykkslcyg9JovNaPQ53SS/YFlhTC6PVQCDAaFur9UawGFOr9fj+Hw+AgAh+QQEDQAAACwAAAAAEAAQAAAEVxAEEaq9FYBBuv/doA1KaZ6luCmL2ZitopKsycDyWMb1nq8vn3CWYCSOi2MimSAulcxEozlCQpVGYnR7dCq/yllhTC6PVQCDAaFur9UawGFOr9fj+Hw+AgAh+QQEDQAAACwAAAAAEAAQAAAEVBAEEaq9FYBBuv/doA1KaZ6luCmL2ZavSrJuLZdNDSs3o9O8UWKRKBKLjaLMWBw2GYmlk8lcHhNJqrTJbcoK4LAYrAIYDIizGn3WAA7wuFzurtvtEQAh+QQEDQAAACwAAAAAEAAQAAAEWBAEEaq9FYBBuv/doA1KaZ6luCmL2ZavSiqNa8slY8MK/rKmWm+UWCSOxiPjKEMei09jE3psRBPNZGLpxBKfYLCsQC6bySqAwYBYu9lrDeBAr9vt8rxeHwEAIfkEBA0AAAAsAAAAABAAEAAABFcQBBGqvRWAQbr/3aANSmmepbgpjbm46VgycPmqpPLaZovrNQVNgUssEshjElk0IhON57GpTDCkiWJ1yxw9v2BcYUwuj1UAgwGhbq/VGsBhTq/X4/h8PgIAIfkEBAgAAAAsAAAAABAAEAAABEoQBBGqvRWAQbr/3aANSmmepbihrKKS7fnG8lg69JskjrP/P93O8QAGR8CiMSFcApvO3atArVqpKoDBgNh6uVsN4EAum83itFodAQAh+QQECAAAACwAAAAAEAAQAAAEThAEEaq9FYBBuv/doA1KaZ6luKGsopLt+baOPJY1nqdjkjiOX9DnexEdjyExYSQ+lsQmFCqdRkeFrHabVQEMBgR4HAZrAIe0er0+u9/vCAAh+QQEoAAAACwAAAAAEAAQAAAEUBAEEaq9FYBBuv/doA1KaZ6luKGnk45s6biKSrKzactmro+JxEzoCBptRsejaAwijY/mESitPqtNW2HL7W5VAIMBIS6PxRrAYc1ut9PweDwCADs="
+    # The BED COOL alert's icon, from the same tool: the bed of
+    # draw_bed_heating_art turns from orange to blue, then the check.
+    self.cool_icon = "data:image/gif;base64,R0lGODlhEAAQAPMAAAAAALbJ14qbrPmFPLNOKGozImZTR/qCO//Qem5aeGbI/ypunjpPY131rdn/6AAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQEDQAAACwAAAAAEAAQAAAENRDISau9t0wtufXgt41iNyFYKB0lgJotC1svoFJEru9U4P9A4GRALBqJFYNyybQIME+MFBABACH5BAQNAAAALAAAAAAQABAAAAQ2EMhJq723TC259eC3TUg2SgfmlZ2InhULhFfa3hSh7zwV/MBgcDIoGo/FimHJbFoEGChmCogAACH5BAQNAAAALAAAAAAQABAAAAQ3EMhJq723TC259R7ybdORTWKHeaZapQB4tTF5unVF7HxPBcCgUDgZGI9IY8XAbDotAkwUQwVEAAAh+QQEDQAAACwAAAAAEAAQAAAENRDISau9eJasu9wVCCBeOB1lRX6phLKwGYsyIK4Uoe88FfzAYHAyKBqPxYphyWxaBBgoBxMBACH5BAQNAAAALAAAAAAQABAAAAQ0EMhJq714lnwR39KhdaMEWqJZUmd7uZL3rilL3Ph9AkHv/78JYUAsGgkVg3LJtAgwTw4mAgAh+QQEDQAAACwAAAAAEAAQAAAENRDISau9OGtQ9uwayH2YaFqnhFwpcJTTKolfQdx4QQd87/uTBGFALBIJiYphyWxaBBioxxIBACH5BAQNAAAALAAAAAAQABAAAAQ1EMhJq704610Ln94WAiNijeNxlSCWtmdBzEQxSkGu7/ukJISBcEhIKCoMg3KpZFgEGOinEgEAIfkEBA0AAAAsAAAAABAAEAAABDgQyEmrvTjrzXPp0+dNR3iJAGFepYSi0wIUBUHQgDwFfO/7E4UiQRgYB4SEsMJgGJ7QpkWAoYIoEQAh+QQEDQAAACwAAAAAEAAQAAAENBDISau9OOvNez8esYFSMZmXWJ7WsgBFbLpUYN84Pil8QgwDQoKnqDCOhqThyLAIME8PJQIAIfkEBA0AAAAsAAAAABAAEAAABC8QyEmrvTjrzbv3xRduI1CW06KaobpQQSzP86TcSkIQCa5UjCDDYBAyLAJM8jOJAAAh+QQEDQAAACwAAAAAEAAQAAAEJxDISau9OOvNu/9fAYrZYi7SiU5B677vpMxzktBzxex8bwkYIEgSAQAh+QQEDQAAACwAAAAAEAAQAAAEIhDISau9OOvNu/8gWGhLaZ5UoK4sOylwLMMVY9+4JWB7CEQAIfkEBA0AAAAsAAAAABAAEAAABCEQyEmrvTjrzbv/YKgtZGlSQaqu66S8cPxWTG3floDpYgQAIfkEBAgAAAAsAAAAABAAEAAABCkQyEmrvTjrzW3rUvOBjQMC5sktbOtSQSzP86TceH5XTO//FgFGqJJEAAAh+QQECAAAACwAAAAAEAAQAAAELRDISau9OOt9m/ZSA2IiUG6NM24O505LLM9UYN84Pil87/MVhnBItAgwxxclAgAh+QQEoAAAACwAAAAAEAAQAAAELxDISau9+LZc2+aSl32AOG4m1zgk6IBwtcx0TQV4ruuT4v9AX4VBLBotAkwyVokAADs="
     # Original 15x15 caution triangle, styled for the TC002 matrix rather
     # than depending on the external AWTRIX attention-4 icon. "R" is a strong
     # red border, "b" dark burgundy fill, and "W" the white exclamation mark.
@@ -1293,9 +1300,16 @@ class KlipperDashboard
     self.send_alert("pause", alert)
   end
 
-  # Short notes that need no hurry: bed cooled down, chamber warm.
-  def note_alert(event_name, label, ink)
+  # Short notes that need no hurry: bed cooled down, chamber warm. The
+  # expressive look adds the icon, if there is one; the text then scrolls
+  # beside it, and repeat keeps the alert up until all of it was shown.
+  def note_alert(event_name, label, ink, icon)
     var alert = {"text": label, "textColor": ink, "durationMs": 6000}
+    if icon != nil && self.style == "expressive"
+      alert["icon"] = icon
+      alert["iconGap"] = 2
+      alert["repeat"] = 1
+    end
     if self.sound_milestone alert["sound"] = self.sound_for(self.milestone_sound, event_name) end
     self.send_alert(event_name, alert)
   end
@@ -1329,7 +1343,7 @@ class KlipperDashboard
       return
     end
     self.cool_armed = false
-    self.note_alert("bed_cool", "BED COOL", 0x66C8FF)
+    self.note_alert("bed_cool", "BED COOL", 0x66C8FF, self.cool_icon)
   end
 
   # --- Chamber --------------------------------------------------------------
@@ -1355,7 +1369,7 @@ class KlipperDashboard
     elif self.chamber_low
       self.chamber_low = false
       self.chamber_fired = true
-      self.note_alert("chamber", "CHAMBER READY", 0xFFA040)
+      self.note_alert("chamber", "CHAMBER READY", 0xFFA040, self.chamber_icon)
     end
   end
 
@@ -2999,11 +3013,11 @@ class KlipperDashboard
       return true
     end
     if self.demo && self.demo_state == "idle" && self.cool_goal > 0
-      self.note_alert("bed_cool", "BED COOL", 0x66C8FF)
+      self.note_alert("bed_cool", "BED COOL", 0x66C8FF, self.cool_icon)
       return true
     end
     if self.demo && self.demo_state == "preparing" && self.chamber_goal > 0
-      self.note_alert("chamber", "CHAMBER READY", 0xFFA040)
+      self.note_alert("chamber", "CHAMBER READY", 0xFFA040, self.chamber_icon)
       return true
     end
     # Select steps through the print pages. On every other screen the
