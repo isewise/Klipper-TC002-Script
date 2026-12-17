@@ -117,7 +117,7 @@ on **preparing**.
 | Connection | Printer IP address, port, printer label (for [more than one printer](#more-than-one-printer)), [Moonraker API key](#moonraker-api-key), refresh interval, idle refresh interval |
 | Display | Look (minimal / standard / expressive – the default, with a drawing for each step), progress colour, seconds per page, material page, chamber temperature, show when idle, tool labels (T0… or H1…), filament units |
 | Progress | Show preparation stages, ETA calculation |
-| Alerts | Print finished, failed, paused or filament out, repeat pause alert, bed cooled down, repeat bed alert for, chamber warm, progress alerts, tool changes, printer lost mid-print, alert sounds |
+| Alerts | Print finished, failed, paused or filament out, repeat pause alert, bed cooled down, repeat bed alert for, chamber warm, alert at layers, progress alerts, tool changes, printer lost mid-print, alert sounds |
 | Advanced | Debug logging, preview |
 
 A few rarely changed values – custom alert sounds (a sound stored on the
@@ -132,6 +132,16 @@ The alert comes back every 3 minutes for as long as **Repeat bed alert for**
 says (15 minutes; 0 alerts once). It stops early when a new print starts, the
 bed heats again or the printer is switched off. With alert sounds on **all**,
 each one plays the sound, at night too.
+
+**Alert at layers** – enter one or more layers, such as `12, 40`, before or
+during a print. "LAYER 12" appears as layer 12 starts. The list is for that
+print only: it clears itself when the print ends, finished, failed or
+cancelled. Layers already printed when you enter them never alert. With
+alert sounds on **failures** or **all**, it plays the progress sound. The
+clock cannot pause the printer: if you need the print to stop, add a pause
+at that layer in your slicer – the clock then shows the pause alert too. On
+a printer that does not report layers, the layer is worked out from the
+nozzle height and can be off by one.
 
 **Chamber** – the script uses a Klipper `temperature_sensor`,
 `temperature_fan` or `heater_generic` with "chamber", "enclosure" or "cavity"

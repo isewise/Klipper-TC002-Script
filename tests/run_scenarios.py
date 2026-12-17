@@ -36,7 +36,7 @@ BASE_CFG = {
     "notify_done": True, "notify_error": True, "notify_pause": True,
     "milestones": "all", "notify_tool": False, "offline_alert": True,
     "sounds": "all", "debug": True, "show_idle": False, "demo": False,
-    "label": "", "api_key": "", "pause_repeat": 0, "bed_cool": 0, "cool_repeat": 0,
+    "label": "", "api_key": "", "pause_repeat": 0, "bed_cool": 0, "cool_repeat": 0, "layer_alerts": "",
     "chamber": False, "chamber_ready": 0,
 }
 
@@ -63,6 +63,11 @@ SCENARIOS = [
     # One alert, reminders after 3 and 6 minutes, then quiet
     ("bed_cool_repeat", ["--profile", "single", "--scenario", "full", "--speed", "300", "--cool-secs", "20",
                          "--hold-secs", "620"], dict(EXPRESSIVE, bed_cool=35, cool_repeat=6, label="U1")),
+    # LAYER 5, 20 and 30, then the list clears itself; joined mid-print, only 30
+    ("layer_alerts", ["--profile", "single", "--scenario", "full", "--layers", "40", "--speed", "60"],
+     {"layer_alerts": "5, 20 30", "label": "U1", "milestones": "off"}),
+    ("layer_alerts_attach", ["--profile", "single", "--scenario", "attach", "--layers", "40", "--speed", "60"],
+     {"layer_alerts": "5, 30", "milestones": "off"}),
     ("error", ["--profile", "toolchanger", "--scenario", "error", "--event-at", "0.5",
                "--speed", "120"], {"sounds": "off"}),
     ("cancel", ["--profile", "toolchanger", "--scenario", "cancel", "--event-at", "0.5",

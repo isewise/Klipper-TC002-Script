@@ -15,6 +15,9 @@ The new alerts and displays are off until you turn them on.
   preparation, so you can follow a heat soak. **Chamber warm** adds an alert
   when the chamber reaches the temperature you set.
 - In the Expressive look, both new alerts have an animated icon.
+- **Alert at layers:** enter layers such as "12, 40" and get an alert as
+  each one starts, for a magnet insert or a colour change. The list is for
+  one print and clears itself when that print ends.
 - **Repeat pause alert:** a paused print reminds you every few minutes until
   it resumes.
 - **Moonraker API key:** for printers that refuse the clock. Trusting the

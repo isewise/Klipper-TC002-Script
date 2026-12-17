@@ -26,6 +26,7 @@
 # @config   bed_cool  number "Bed cooled down" default=0 min=0 max=60 unit=C group="Alerts" help="After a print, alert when the bed is down to this temperature. 0: off. Try 35."
 # @config   cool_repeat number "Repeat bed alert for" default=15 min=0 max=60 unit=min group="Alerts" help="Once the bed is cool, show the alert every 3 minutes for this long, or until it heats again. 0: alert once."
 # @config   chamber_ready number "Chamber warm" default=0 min=0 max=80 unit=C group="Alerts" help="Alert when the chamber has warmed up to this temperature. 0: off. Needs a chamber sensor."
+# @config   layer_alerts text "Alert at layers" default="" maxlen=40 hint="12, 40" group="Alerts" help="For one print: an alert as each of these layers starts. Clears itself when that print ends."
 # @config   milestones select "Progress alerts" default=off options=off,first_layer,half,half_ninety,all group="Alerts" help="first_layer: layer 1 done. half: 50%. half_ninety: 50% and 90%. all: all three."
 # @config   notify_tool  bool "Tool changes" default=false group="Alerts" help="A silent alert with the new tool and its material."
 # @config   offline_alert bool "Printer lost mid-print" default=false group="Alerts" help="After 3 failed refreshes during a print: alert and show LINK LOST. Never while idle."
@@ -126,6 +127,7 @@ class KlipperDashboard
   var api_key, pause_repeat, pause_alerted
   var cool_goal, cool_armed, cool_seen, cool_hits, cool_icon
   var cool_repeat, cool_every, cool_left, cool_next, cool_end
+  var layer_marks, layer_print
   var show_chamber, chamber_goal, chamber_name, chamber_temp, chamber_target
   var chamber_low, chamber_fired, chamber_icon, chamber_label, chamber_short
 
@@ -306,6 +308,9 @@ class KlipperDashboard
     self.chamber_fired = false
     self.chamber_label = ""
     self.chamber_short = ""
+    # Layers to alert at, for the next or current print only.
+    self.layer_marks = self.parse_layers(str(store.get("layer_alerts")))
+    self.layer_print = false
     # One select covers the three milestone alerts.
     var milestones = store.get("milestones")
     self.notify_first = milestones == "first_layer" || milestones == "all"
@@ -760,7 +765,10 @@ class KlipperDashboard
       end
     end
     # However a followed print ended, its bed now cools down.
-    if self.observed && was_active && st != "printing" && st != "paused" self.arm_cooling() end
+    if self.observed && was_active && st != "printing" && st != "paused"
+      self.arm_cooling()
+      self.end_layer_alerts()
+    end
     # A new print invalidates phase labels from the previous job.
     if st == "printing" && self.state != "printing" && self.state != "paused"
       self.filename = ""
@@ -1090,6 +1098,7 @@ class KlipperDashboard
         notify(self.labelled({"text": self.compact_tool_name() + (kind != "" ? " " + kind : ""), "textColor": 0x66CCFF, "durationMs": 3500}))
       end
     end
+    self.check_layer_alerts(old_layer)
     self.prev_layer = self.layer
     self.prev_pct = self.pct
 
@@ -1376,6 +1385,58 @@ class KlipperDashboard
     self.cool_left -= 1
     while self.cool_next <= now self.cool_next += self.cool_every end
     self.note_alert("bed_cool", "BED COOL", 0x66C8FF, self.cool_icon)
+  end
+
+  # --- Alert at layers ---------------------------------------------------
+  # "12, 40" or "12 40" -> [12, 40]: every run of digits is a layer.
+  def parse_layers(text)
+    var out = []
+    var n = -1
+    var i = 0
+    while i <= size(text)
+      var c = i < size(text) ? text[i] : " "
+      if c >= "0" && c <= "9"
+        n = (n < 0 ? 0 : n * 10) + int(c)
+      else
+        if n > 0 && n < 100000 && out.find(n) == nil out.push(n) end
+        n = -1
+      end
+      i += 1
+    end
+    if size(out) > 0 log("[KD] Alert at layers: " + out.concat(", ")) end
+    return out
+  end
+
+  # Fires when the layer passes a listed one between two readings, so a
+  # thin layer printed between two refreshes is not missed. The first
+  # reading of a print (also after a restart mid-print) only sets the
+  # starting point: layers already printed never alert.
+  def check_layer_alerts(old_layer)
+    if size(self.layer_marks) == 0 return end
+    self.layer_print = true
+    if old_layer == nil || self.layer == nil return end
+    var was = int(num(old_layer))
+    var now = int(num(self.layer))
+    if now <= was return end
+    var hit = 0
+    for n : self.layer_marks
+      if n > was && n <= now && n > hit hit = n end
+    end
+    if hit == 0 return end
+    var alert = {"text": "LAYER " + str(hit), "textColor": 0xFFD07A, "durationMs": 6500}
+    if self.sound_pause alert["sound"] = self.sound_for(self.milestone_sound, "layer") end
+    self.send_alert("layer", alert)
+  end
+
+  # The list was for this print: clear it, so the next print does not
+  # alert at layers that mean nothing for it. Saving a value from the
+  # script does not restart it.
+  def end_layer_alerts()
+    if !self.layer_print return end
+    self.layer_print = false
+    self.layer_marks = []
+    store.set("layer_alerts", "")
+    log("[KD] Alert at layers cleared after the print.")
   end
 
   # --- Chamber --------------------------------------------------------------
@@ -3429,6 +3490,7 @@ class KlipperDashboard
       self.build_done_text()
       if self.notify_error self.error_alert() end
       self.arm_cooling()
+      self.end_layer_alerts()
     end
     self.observed = true
     self.state = "halted"
