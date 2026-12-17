@@ -36,7 +36,8 @@ BASE_CFG = {
     "notify_done": True, "notify_error": True, "notify_pause": True,
     "milestones": "all", "notify_tool": False, "offline_alert": True,
     "sounds": "all", "debug": True, "show_idle": False, "demo": False,
-    "label": "", "api_key": "", "pause_repeat": 0, "bed_cool": 0, "chamber": False, "chamber_ready": 0,
+    "label": "", "api_key": "", "pause_repeat": 0, "bed_cool": 0, "cool_repeat": 0,
+    "chamber": False, "chamber_ready": 0,
 }
 
 COMMON = ["--standby-secs", "8", "--hold-secs", "15", "--prep-speed", "8", "--speed", "60",
@@ -59,6 +60,9 @@ SCENARIOS = [
                       "--pause-secs", "150"], {"pause_repeat": 1, "label": "U1", "milestones": "off"}),
     ("bed_cool", ["--profile", "single", "--scenario", "full", "--speed", "300", "--cool-secs", "50",
                   "--hold-secs", "75"], {"bed_cool": 35, "milestones": "off"}),
+    # One alert, reminders after 3 and 6 minutes, then quiet
+    ("bed_cool_repeat", ["--profile", "single", "--scenario", "full", "--speed", "300", "--cool-secs", "20",
+                         "--hold-secs", "620"], dict(EXPRESSIVE, bed_cool=35, cool_repeat=6, label="U1")),
     ("error", ["--profile", "toolchanger", "--scenario", "error", "--event-at", "0.5",
                "--speed", "120"], {"sounds": "off"}),
     ("cancel", ["--profile", "toolchanger", "--scenario", "cancel", "--event-at", "0.5",

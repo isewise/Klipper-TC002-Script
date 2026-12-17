@@ -24,6 +24,7 @@
 # @config   notify_pause bool "Print paused or filament out" default=true group="Alerts"
 # @config   pause_repeat number "Repeat pause alert" default=0 min=0 max=60 unit=min group="Alerts" help="Remind you this often until the print resumes. 0: alert once."
 # @config   bed_cool  number "Bed cooled down" default=0 min=0 max=60 unit=C group="Alerts" help="After a print, alert when the bed is down to this temperature. 0: off. Try 35."
+# @config   cool_repeat number "Repeat bed alert for" default=15 min=0 max=60 unit=min group="Alerts" help="Once the bed is cool, show the alert every 3 minutes for this long, or until it heats again. 0: alert once."
 # @config   chamber_ready number "Chamber warm" default=0 min=0 max=80 unit=C group="Alerts" help="Alert when the chamber has warmed up to this temperature. 0: off. Needs a chamber sensor."
 # @config   milestones select "Progress alerts" default=off options=off,first_layer,half,half_ninety,all group="Alerts" help="first_layer: layer 1 done. half: 50%. half_ninety: 50% and 90%. all: all three."
 # @config   notify_tool  bool "Tool changes" default=false group="Alerts" help="A silent alert with the new tool and its material."
@@ -124,6 +125,7 @@ class KlipperDashboard
   var printer_label, label_scroll
   var api_key, pause_repeat, pause_alerted
   var cool_goal, cool_armed, cool_seen, cool_hits, cool_icon
+  var cool_repeat, cool_every, cool_left, cool_next, cool_end
   var show_chamber, chamber_goal, chamber_name, chamber_temp, chamber_target
   var chamber_low, chamber_fired, chamber_icon, chamber_label, chamber_short
 
@@ -288,6 +290,12 @@ class KlipperDashboard
     self.cool_armed = false
     self.cool_seen = 0
     self.cool_hits = 0
+    # Minutes the BED COOL alert keeps coming back (0 = alert once).
+    self.cool_repeat = int(store.get("cool_repeat"))
+    self.cool_every = 180000  # ms between two reminders
+    self.cool_left = 0
+    self.cool_next = 0
+    self.cool_end = 0
     # Chamber: shown if wanted; alert when it has warmed up (0 = off).
     self.show_chamber = store.get("chamber")
     self.chamber_goal = int(store.get("chamber_ready"))
@@ -838,6 +846,7 @@ class KlipperDashboard
       return
     end
     self.cool_armed = false
+    self.cool_left = 0
     self.stats_message = stats.find("message")
     if self.stats_message == nil self.stats_message = "" end
     # Keep the reason decided when the pause began; the sensor evidence is
@@ -1320,12 +1329,14 @@ class KlipperDashboard
     self.cool_armed = self.cool_goal > 0 && self.bed_temp != nil && self.bed_temp > self.cool_goal
     self.cool_seen = now_ms()
     self.cool_hits = 0
+    self.cool_left = 0
   end
 
   # Two readings in a row, the second one soon: Klipper reads 0 C for a
   # moment after a restart. After 15 minutes without a reading (printer
   # switched off) it is old news and stays quiet.
   def check_cooling()
+    if self.cool_left > 0 self.remind_cooling() end
     if !self.cool_armed || self.bed_temp == nil return end
     var now = now_ms()
     if now - self.cool_seen > 900000
@@ -1343,6 +1354,27 @@ class KlipperDashboard
       return
     end
     self.cool_armed = false
+    self.note_alert("bed_cool", "BED COOL", 0x66C8FF, self.cool_icon)
+    if self.cool_repeat > 0
+      var span = max(self.cool_every, self.cool_repeat * 60000)
+      self.cool_left = span / self.cool_every
+      self.cool_next = now + self.cool_every
+      self.cool_end = now + span + self.idle_poll * 1000 + 5000
+    end
+  end
+
+  # BED COOL again, for whoever was out of the room. Only a fresh answer from
+  # an idle printer gets here, so a printer that was switched off stays quiet.
+  # A new print or a bed that heats again ends the reminders.
+  def remind_cooling()
+    var now = now_ms()
+    if now > self.cool_end || (self.bed_target != nil && self.bed_target > 0)
+      self.cool_left = 0
+      return
+    end
+    if now < self.cool_next return end
+    self.cool_left -= 1
+    while self.cool_next <= now self.cool_next += self.cool_every end
     self.note_alert("bed_cool", "BED COOL", 0x66C8FF, self.cool_icon)
   end
 
