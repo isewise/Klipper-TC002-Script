@@ -6,18 +6,21 @@ Each release on GitHub and the AWTRIX Hub. The newest is at the top.
 
 The new alerts and displays are off until you turn them on.
 
-- **Bed cooled down:** after a print, get an alert when the bed is down to a
-  temperature you choose, so you know when to take the part off.
-  It repeats every 3 minutes for 15 minutes; **Repeat bed alert for** changes
-  that, and 0 alerts once.
+- **Bed cooled down:** after a print, "BED COOL" tells you when the bed is
+  down to a temperature you choose, so you know when to take the part off.
+  In case you were out of the room, it comes back every 3 minutes for 15
+  minutes after that; **Repeat bed alert for** changes how long, and 0
+  alerts once.
 - **Chamber temperature:** for enclosed printers with a chamber sensor. It
   shares the temperature page with the finish time and shows during
   preparation, so you can follow a heat soak. **Chamber warm** adds an alert
   when the chamber reaches the temperature you set.
-- In the Expressive look, both new alerts have an animated icon.
 - **Alert at layers:** enter layers such as "12, 40" and get an alert as
   each one starts, for a magnet insert or a colour change. The list is for
   one print and clears itself when that print ends.
+- **Icons:** in the Expressive look, "BED COOL" and "CHAMBER READY" have an
+  animated icon: the bed turning from orange to blue, and the printer
+  warming up, each ending in a green check.
 - **Repeat pause alert:** a paused print reminds you every few minutes until
   it resumes.
 - **Moonraker API key:** for printers that refuse the clock. Trusting the

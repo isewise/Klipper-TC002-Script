@@ -22,9 +22,10 @@ single-head Ender.
   soak, priming – instead of a 0% bar.
 - **Alerts** (each optional): print finished (on by default, with fireworks
   in the print's filament colours), failed, paused or out of filament,
-  progress milestones (first layer, 50%, 90%), tool changes, printer lost
-  mid-print, bed cooled down after a print, chamber warm. A pause can repeat
-  until the print resumes. Three sound levels: off, failures only, or all.
+  progress milestones (first layer, 50%, 90%), layers you choose, tool
+  changes, printer lost mid-print, bed cooled down after a print, chamber
+  warm. A pause can repeat until the print resumes, and the bed alert for 15
+  minutes. Three sound levels: off, failures only, or all.
 - **Chamber temperature** (optional): on the temperature page and while
   preparing, for printers with a chamber sensor.
 - **After a print:** a finish screen with the print time for 10 minutes.
@@ -40,6 +41,10 @@ single-head Ender.
 | Before the first layer – recorded from a real Ender 3 with a BLTouch and KAMP | While printing – the pages take turns |
 | ![Fireworks in the print's filament colours, then the finish screen](docs/media/finished.gif) | ![The 50% progress alert](docs/media/milestone.gif) |
 | Print finished | A progress alert |
+| ![CHAMBER READY with its icon, warm air rising in the printer, while the nozzle heats](docs/media/chamber.gif) | ![BED COOL with its icon, the bed turning from orange to blue, after the finish screen](docs/media/bed_cool.gif) |
+| Chamber warm, while the printer prepares | Bed cooled down after a print |
+| ![The LAYER 25 alert scrolling over the print pages](docs/media/layer.gif) | ![The PRINT PAUSED alert, then the paused print's page](docs/media/paused.gif) |
+| An alert at a layer you chose | A paused print |
 
 ![Other screens: preparing, nozzle heating, homing, priming, paused, filament out, error, idle, printer lost, 9 heads](docs/media/screens.png)
 
@@ -128,10 +133,13 @@ script you have edited.
 
 **Bed cooled down** – after a print you were following ends, the clock shows
 "BED COOL" once the bed is down to the temperature you set. 0 turns it off.
-The alert comes back every 3 minutes for as long as **Repeat bed alert for**
-says (15 minutes; 0 alerts once). It stops early when a new print starts, the
+35 °C is a good start: on a Snapmaker U1, a 65 °C bed took about 30 minutes
+to get there. The alert comes back every 3 minutes for as long as **Repeat
+bed alert for** says, counted from the first alert (15 minutes; 0 alerts
+once). It stops early when a new print starts, the
 bed heats again or the printer is switched off. With alert sounds on **all**,
-each one plays the sound, at night too.
+each one plays the sound, at night too. In the Expressive look the alert has
+an animated icon: the bed turns from orange to blue, then a green check.
 
 **Alert at layers** – enter one or more layers, such as `12, 40`, before or
 during a print. "LAYER 12" appears as layer 12 starts. The list is for that
@@ -145,8 +153,14 @@ nozzle height and can be off by one.
 
 **Chamber** – the script uses a Klipper `temperature_sensor`,
 `temperature_fan` or `heater_generic` with "chamber", "enclosure" or "cavity"
-in its name. The **Log** tab says which one it found. "CHAMBER READY" appears
-once per warm-up, also when you preheat before starting the print.
+in its name. The **Log** tab says which one it found. **Chamber warm** sets the
+temperature for the "CHAMBER READY" alert. It appears once per warm-up, also
+when you preheat before starting the print, but only after the clock saw the
+chamber colder: a chamber still warm from the last print gives no alert. In
+the Expressive look the alert has an animated icon: warm air rising in the
+printer, then a green check. Pick a value your chamber reaches: a Snapmaker U1
+printing PLA went from 21 °C to about 31 °C by the first layer and 43–47 °C
+late in the print.
 
 **Repeat pause alert** – needs **Print paused or filament out** to be on. The
 reminders use the same sound as the pause alert, at night too.
