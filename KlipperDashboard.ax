@@ -128,7 +128,7 @@ class KlipperDashboard
   var cool_goal, cool_armed, cool_seen, cool_hits, cool_icon
   var cool_repeat, cool_every, cool_left, cool_next, cool_end
   var layer_marks, layer_print
-  var show_chamber, chamber_goal, chamber_name, chamber_temp, chamber_target
+  var show_chamber, chamber_goal, chamber_name, chamber_temp, chamber_target, chamber_heater
   var chamber_low, chamber_fired, chamber_icon, chamber_label, chamber_short
 
   def init()
@@ -302,6 +302,7 @@ class KlipperDashboard
     self.show_chamber = store.get("chamber")
     self.chamber_goal = int(store.get("chamber_ready"))
     self.chamber_name = nil
+    self.chamber_heater = ""
     self.chamber_temp = nil
     self.chamber_target = nil
     self.chamber_low = false
@@ -657,6 +658,8 @@ class KlipperDashboard
       # temperature_fan's is the one it starts cooling at.
       q += "&" + self.encode_name(self.chamber_name) + "=temperature"
       if string.startswith(self.chamber_name, "heater_generic ") q += ",target" end
+      # A chamber sensor's heater, such as a Panda Breath: its target.
+      if self.chamber_heater != "" q += "&" + self.encode_name(self.chamber_heater) + "=target" end
     end
     if self.slot_supported
       q += "&print_task_config=filament_type,filament_sub_type,filament_color"
@@ -1189,12 +1192,18 @@ class KlipperDashboard
     self.afc_lanes = []
     var chamber = ""
     var chamber_best = 0
+    var heater = ""
+    var heater_best = 0
     for obj : objects
       if type(obj) == "string"
         var fit = self.chamber_rank(obj)
         if fit > chamber_best
           chamber = obj
           chamber_best = fit
+        end
+        if fit > heater_best && string.startswith(obj, "heater_generic ")
+          heater = obj
+          heater_best = fit
         end
         if obj == "mmu"
           self.mmu_kind = "hh"
@@ -1211,12 +1220,20 @@ class KlipperDashboard
         end
       end
     end
-    if chamber != self.chamber_name
+    # A sensor reads the chamber best; a heater beside it (a Panda Breath on
+    # a U1 with its cavity sensor) still says what it is warming up to.
+    if heater == chamber heater = "" end
+    if chamber != self.chamber_name || heater != self.chamber_heater
       self.chamber_name = chamber
+      self.chamber_heater = heater
       self.chamber_temp = nil
       self.chamber_target = nil
       if self.show_chamber || self.chamber_goal > 0
-        log(chamber != "" ? "[KD] Chamber sensor: " + chamber : "[KD] No chamber sensor found (its name needs chamber, enclosure or cavity in it).")
+        if chamber == ""
+          log("[KD] No chamber sensor found (its name needs chamber, enclosure, cavity or panda_breath in it).")
+        else
+          log("[KD] Chamber sensor: " + chamber + (heater != "" ? ", heater: " + heater : ""))
+        end
       end
     end
     self.capabilities_loaded = true
@@ -1228,7 +1245,9 @@ class KlipperDashboard
   # "temperature_sensor chamber", "heater_generic chamber_heater" (the U1
   # calls its chamber the cavity). 0 = not a chamber. The plain name wins, since
   # "chamber_heater" may measure the heater itself; then a heater, which
-  # also has a target, before a fan before a sensor.
+  # also has a target, before a fan before a sensor. A BIQU Panda Breath
+  # is "heater_generic panda_breath": it reads whole degrees at the heater,
+  # so a plain-named chamber sensor beats it.
   def chamber_rank(obj)
     var kind = 0
     if string.startswith(obj, "heater_generic ") kind = 3
@@ -1237,7 +1256,7 @@ class KlipperDashboard
     else return 0 end
     var name = string.tolower(obj[string.find(obj, " ") + 1 ..])
     if name == "chamber" || name == "enclosure" || name == "cavity" return kind + 10 end
-    if re.search("chamber|enclosure|cavity", name) != nil return kind end
+    if re.search("chamber|enclosure|cavity|panda_breath", name) != nil return kind end
     return 0
   end
 
@@ -1451,6 +1470,10 @@ class KlipperDashboard
     if n == nil return end
     self.chamber_temp = num(n)
     n = c.find("target")
+    if self.chamber_heater != ""
+      var h = values.find(self.chamber_heater)
+      n = isinstance(h, map) ? h.find("target") : nil
+    end
     self.chamber_target = n != nil ? num(n) : nil
     if self.chamber_goal <= 0 return end
     var hot = self.state == "printing" || self.state == "paused" || (self.bed_target != nil && self.bed_target > 0) || (self.chamber_target != nil && self.chamber_target > 0)

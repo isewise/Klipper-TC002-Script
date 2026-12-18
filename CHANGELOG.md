@@ -14,7 +14,9 @@ The new alerts and displays are off until you turn them on.
 - **Chamber temperature:** for enclosed printers with a chamber sensor. It
   shares the temperature page with the finish time and shows during
   preparation, so you can follow a heat soak. **Chamber warm** adds an alert
-  when the chamber reaches the temperature you set.
+  when the chamber reaches the temperature you set. A chamber heater's
+  target shows while it heats up ("CHAMBER 36/50C"), also a BIQU Panda
+  Breath beside a chamber sensor, as on a Snapmaker U1.
 - **Alert at layers:** enter layers such as "12, 40" and get an alert as
   each one starts, for a magnet insert or a colour change. The list is for
   one print and clears itself when that print ends.

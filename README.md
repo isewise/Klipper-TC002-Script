@@ -153,7 +153,11 @@ nozzle height and can be off by one.
 
 **Chamber** – the script uses a Klipper `temperature_sensor`,
 `temperature_fan` or `heater_generic` with "chamber", "enclosure" or "cavity"
-in its name. The **Log** tab says which one it found. **Chamber warm** sets the
+in its name. A BIQU Panda Breath (`heater_generic panda_breath`, as the
+Snapmaker U1 Extended Firmware and the pandabreath-klipper module name it) is
+found too. With a chamber sensor and a heater, the sensor gives the
+temperature and the heater its target: while the chamber heats up, the
+preparation screen shows "CHAMBER 36/50C". The **Log** tab says what it found. **Chamber warm** sets the
 temperature for the "CHAMBER READY" alert. It appears once per warm-up, also
 when you preheat before starting the print, but only after the clock saw the
 chamber colder: a chamber still warm from the last print gives no alert. In

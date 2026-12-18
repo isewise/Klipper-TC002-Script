@@ -90,6 +90,12 @@ SCENARIOS = [
     ("chamber_heater", ["--profile", "ztilt", "--scenario", "full", "--prep-speed", "2", "--speed", "120",
                         "--chamber", "heater_generic Chamber_Heater", "--chamber-secs", "90"],
      dict(EXPRESSIVE, chamber=True, chamber_ready=45, label="Ender")),
+    ("panda_breath", ["--profile", "voron", "--scenario", "full", "--prep-speed", "1", "--speed", "120",
+                      "--chamber", "heater_generic panda_breath", "--chamber-secs", "90"],
+     dict(EXPRESSIVE, chamber=True, chamber_ready=45)),
+    ("panda_breath_u1", ["--profile", "u1", "--scenario", "full", "--prep-speed", "1", "--speed", "120",
+                         "--chamber", "temperature_sensor cavity", "--chamber-heater", "heater_generic panda_breath",
+                         "--chamber-secs", "90"], dict(EXPRESSIVE, chamber=True, chamber_ready=45, label="U1")),
     # Multi-head and multi-material
     ("tc9_heads", ["--profile", "toolchanger", "--tools", "9", "--scenario", "full", "--speed", "40",
                    "--tool-every", "9"], EXPRESSIVE),

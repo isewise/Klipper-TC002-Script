@@ -34,6 +34,8 @@ Variations (combine with any profile):
   --chamber NAME     add a chamber sensor, e.g. "temperature_sensor chamber" or
                      "heater_generic chamber" (which also has a target of 50);
                      it warms up during a print, --chamber-secs to reach 52
+  --chamber-heater NAME  a second chamber object, a heater such as
+                     "heater_generic panda_breath": whole degrees, target 50
   --cool-secs N      the bed cools over N seconds after a print (default: at once)
 
 Endpoints served (the ones the script uses):
@@ -464,6 +466,8 @@ class Sim:
             objs.append("print_task_config")
         if self.a.chamber:
             objs += ["temperature_sensor raspberry_pi", self.a.chamber]
+        if self.a.chamber_heater:
+            objs.append(self.a.chamber_heater)
         return objs
 
     def set_klippy(self, state, message=""):
@@ -568,6 +572,9 @@ class Sim:
             st[self.a.chamber] = {"temperature": round(self.chamber_now, 2)}
             if self.a.chamber.startswith("heater_generic "):
                 st[self.a.chamber]["target"] = 50.0 if self.phase in ("prep", "print", "paused") else 0.0
+        if self.a.chamber_heater:
+            st[self.a.chamber_heater] = {"temperature": float(round(self.chamber_now + 1)), "power": 0.5,
+                                         "target": 50.0 if self.phase in ("prep", "print", "paused") else 0.0}
         return st
 
     def query(self, params):
@@ -716,6 +723,7 @@ def main():
     ap.add_argument("--no-m117", action="store_true", help="no M117 stage messages")
     ap.add_argument("--auth", metavar="KEY", help="require this X-Api-Key, else answer 401")
     ap.add_argument("--chamber", metavar="NAME", help="add a chamber sensor with this Klipper object name")
+    ap.add_argument("--chamber-heater", metavar="NAME", help="add a chamber heater (whole degrees, target 50)")
     ap.add_argument("--chamber-secs", type=float, default=60, help="real seconds until the chamber is at 52 C")
     ap.add_argument("--cool-secs", type=float, default=0, help="real seconds the bed takes to cool after a print")
     ap.add_argument("--no-m73", dest="m73", action="store_false",
