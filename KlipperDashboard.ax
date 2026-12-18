@@ -24,7 +24,7 @@
 # @config   notify_pause bool "Print paused or filament out" default=true group="Alerts"
 # @config   pause_repeat number "Repeat pause alert" default=0 min=0 max=60 unit=min group="Alerts" help="Remind you this often until the print resumes. 0: alert once."
 # @config   bed_cool  number "Bed cooled down" default=0 min=0 max=60 unit=C group="Alerts" help="After a print, alert when the bed is down to this temperature. 0: off. Try 35."
-# @config   cool_repeat number "Repeat bed alert for" default=15 min=0 max=60 unit=min group="Alerts" help="Once the bed is cool, show the alert every 3 minutes for this long, or until it heats again. 0: alert once."
+# @config   cool_repeat number "Repeat bed alert for" default=15 min=0 max=60 unit=min group="Alerts" help="Once the bed is cool, alert every 3 minutes for this long, or until it heats again. 0: once."
 # @config   chamber_ready number "Chamber warm" default=0 min=0 max=80 unit=C group="Alerts" help="Alert when the chamber has warmed up to this temperature. 0: off. Needs a chamber sensor."
 # @config   layer_alerts text "Alert at layers" default="" maxlen=40 hint="12, 40" group="Alerts" help="For one print: an alert as each of these layers starts. Clears itself when that print ends."
 # @config   milestones select "Progress alerts" default=off options=off,first_layer,half,half_ninety,all group="Alerts" help="first_layer: layer 1 done. half: 50%. half_ninety: 50% and 90%. all: all three."
