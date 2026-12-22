@@ -169,6 +169,12 @@ late in the print.
 **Repeat pause alert** – needs **Print paused or filament out** to be on. The
 reminders use the same sound as the pause alert, at night too.
 
+**Sound volume** – alert sounds play at the **Alerts** volume of the clock's
+mixer (**Audio** tab). The fireworks are drawn by the app, and the app's own
+sounds play at the **Apps** volume. When Apps is set lower than Alerts, and
+the alert has a sound, "PRINT DONE" and the progress alerts come as a plain
+alert instead, so they sound like every other alert.
+
 ### Moonraker API key
 
 You only need this if the **Log** tab says "Moonraker refused access". First

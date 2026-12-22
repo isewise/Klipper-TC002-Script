@@ -2899,13 +2899,36 @@ class KlipperDashboard
     if self.cele_kind != "" && now_ms() - self.cele_at < 1500 self.cele_at = now_ms() end
   end
 
+  # True when the clock's mixer plays app sounds more quietly than alerts.
+  # A mixer that cannot be read counts as equal.
+  def apps_quieter()
+    var app = nil
+    var alert = nil
+    try
+      app = settings.get("appVolume")
+      alert = settings.get("alertVolume")
+    except .. as err, msg
+      return false
+    end
+    var kinds = ["int", "real"]
+    if kinds.find(type(app)) == nil || kinds.find(type(alert)) == nil return false end
+    return app < alert
+  end
+
   # --- Fireworks ----------------------------------------------------------
   # The app's own celebration: it brings itself to the front and draws
   # rockets, bursts and (for a finished print) confetti. Returns false when
   # it cannot - Minimal look, effects off, or the app not in the rotation -
-  # and the caller sends a plain pop-up alert instead.
+  # and the caller sends a plain pop-up alert instead. That also happens
+  # when the alert has a sound and the Apps volume is set below the Alerts
+  # volume: the app's own sound plays at the Apps volume, a pop-up's at the
+  # Alerts volume, and the alert should sound like every other alert.
   def celebrate(kind, label, snd)
     if self.style == "minimal" || !self.alert_effects return false end
+    if snd != nil && self.apps_quieter()
+      self.audio_log(kind + " Apps volume below Alerts: plain alert")
+      return false
+    end
     # draw() only runs while the app is on screen. Already there: no
     # rotation.show(), which would replay the app-switch slide onto itself.
     var shown = now_ms() - self.last_draw < 500

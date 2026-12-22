@@ -28,6 +28,11 @@ The new alerts and displays are off until you turn them on.
 - **Moonraker API key:** for printers that refuse the clock. Trusting the
   clock in `moonraker.conf` is still the safer way: the key is stored as an
   ordinary setting, and anyone who can open the clock's web page can read it.
+- **Fixed: a quiet fireworks chime.** The fireworks played their sound at
+  the clock's **Apps** volume, every other alert at the **Alerts** volume.
+  With Apps turned lower than Alerts, "PRINT DONE" and the progress alerts
+  now come as a plain alert with its sound, like the others. With the two
+  volumes equal, or alert sounds off, the fireworks stay.
 
 ## 1.1.0 – 2026-12-16
 
