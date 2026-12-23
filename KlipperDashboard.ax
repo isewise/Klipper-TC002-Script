@@ -34,7 +34,7 @@
 # @config   voice     bool   "Spoken alerts" default=false group="Alerts" help="Alerts that play a sound say what happened instead. Clocks without a voice play the sound."
 # @config   debug     bool   "Debug logging" default=false group="Advanced" help="Write [KD] lines about ETA, tools and sounds to the Log tab. Turn off after testing."
 # @config   demo      bool   "Preview without printing" default=false group="Advanced"
-# @config   demo_state select "Preview state" default=printing options=printing,preparing,heating_bed,heating_nozzle,homing,bed_mesh,loading_filament,priming,paused,filament_out,complete,error,milestone,idle,offline group="Advanced" help="Shown while Preview is on. Press select to test that state's alert."
+# @config   demo_state select "Preview state" default=printing options=printing,preparing,heating_bed,heating_nozzle,homing,bed_mesh,loading_filament,priming,paused,filament_out,complete,error,milestone,layer,idle,offline group="Advanced" help="Shown while Preview is on. Press select to test that state's alert."
 
 # Copyright (c) 2026 isewise. MIT License: free to use, change and share;
 # keep this notice. Full text: LICENSE in the project's GitHub repository.
@@ -490,8 +490,9 @@ class KlipperDashboard
 
     if self.demo
       self.state = self.demo_state
-      # The milestone preview is a print in progress; select shows the alert.
-      if self.demo_state == "milestone" self.state = "printing" end
+      # The milestone and layer previews are a print in progress; select
+      # shows the alert.
+      if self.demo_state == "milestone" || self.demo_state == "layer" self.state = "printing" end
       if self.demo_state == "filament_out"
         self.state = "paused"
         self.pause_reason = "FILAMENT OUT"
@@ -1314,10 +1315,6 @@ class KlipperDashboard
     return payload
   end
 
-  # Spoken alerts: the sound becomes a list, the sentence first. The clock
-  # plays the first entry it can, so a clock without a voice plays the
-  # melody as before. With a printer label, the sentence starts with it,
-  # read as the voice reads it: a lone capital is a word, "U1" is "a 1".
   # A duration as the voice should say it: "2 hours 10 minutes".
   def spoken_time(seconds)
     var minutes = int((seconds + 30) / 60)
@@ -1352,6 +1349,10 @@ class KlipperDashboard
     return said + "."
   end
 
+  # Spoken alerts: the sound becomes a list, the sentence first. The clock
+  # plays the first entry it can, so a clock without a voice plays the
+  # melody as before. With a printer label, the sentence starts with it,
+  # read as the voice reads it: a lone capital is a word, "U1" is "a 1".
   def spoken(snd, phrase, event_name)
     if !self.voice_alerts || snd == nil return snd end
     if self.printer_label != "" phrase = self.printer_label + ". " + phrase end
@@ -1449,8 +1450,8 @@ class KlipperDashboard
     end
     self.cool_armed = false
     self.note_alert("bed_cool", "BED COOL", 0x66C8FF, self.cool_icon)
-    if self.cool_repeat > 0
-      var span = max(self.cool_every, self.cool_repeat * 60000)
+    var span = self.cool_repeat * 60000
+    if span >= self.cool_every
       self.cool_left = span / self.cool_every
       self.cool_next = now + self.cool_every
       self.cool_end = now + span + self.idle_poll * 1000 + 5000
@@ -1481,7 +1482,7 @@ class KlipperDashboard
     while i <= size(text)
       var c = i < size(text) ? text[i] : " "
       if c >= "0" && c <= "9"
-        n = (n < 0 ? 0 : n * 10) + int(c)
+        n = (n < 0 ? 0 : min(n, 100000) * 10) + int(c)
       else
         if n > 0 && n < 100000 && out.find(n) == nil out.push(n) end
         n = -1
@@ -1508,9 +1509,13 @@ class KlipperDashboard
       if n > was && n <= now && n > hit hit = n end
     end
     if hit == 0 return end
-    var alert = {"text": "LAYER " + str(hit), "textColor": 0xFFD07A, "durationMs": 6500}
+    self.layer_alert(hit)
+  end
+
+  def layer_alert(n)
+    var alert = {"text": "LAYER " + str(n), "textColor": 0xFFD07A, "durationMs": 6500}
     if self.sound_pause
-      alert["sound"] = self.spoken(self.sound_for(self.milestone_sound, "layer"), "Layer " + str(hit) + " is starting.", "layer")
+      alert["sound"] = self.spoken(self.sound_for(self.milestone_sound, "layer"), "Layer " + str(n) + " is starting.", "layer")
     end
     self.send_alert("layer", alert)
   end
@@ -1717,7 +1722,7 @@ class KlipperDashboard
   def is_preparing()
     if !self.show_prep || self.state != "printing" return false end
     if self.demo
-      return self.demo_state != "printing" && self.demo_state != "paused" && self.demo_state != "filament_out" && self.demo_state != "complete" && self.demo_state != "error" && self.demo_state != "milestone"
+      return self.demo_state != "printing" && self.demo_state != "paused" && self.demo_state != "filament_out" && self.demo_state != "complete" && self.demo_state != "error" && self.demo_state != "milestone" && self.demo_state != "layer"
     end
     # Without layer numbers from the slicer, use Klipper itself: its
     # print_duration stays at 0 until the first extrusion, so homing,
@@ -3237,6 +3242,11 @@ class KlipperDashboard
     end
     if self.demo && self.demo_state == "milestone"
       self.milestone_alert("PRINT 50%")
+      return true
+    end
+    # The first layer in Alert at layers, else the layer after the preview's.
+    if self.demo && self.demo_state == "layer"
+      self.layer_alert(size(self.layer_marks) > 0 ? self.layer_marks[0] : int(self.layer) + 1)
       return true
     end
     if self.demo && self.demo_state == "idle" && self.cool_goal > 0

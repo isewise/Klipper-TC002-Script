@@ -26,9 +26,11 @@ them.
 
 ## Preview
 
-`docs/media/overview.gif` (one print from heating to fireworks, 39 s).
-More pictures if the form takes them: `docs/media/preparation.gif`,
-`docs/media/finished.gif`, `docs/media/screens.png`.
+The Hub takes GIFs of at most 10 s. `docs/hub/` has the cover and four
+GIFs made for it (`python3 tools/make_media.py hub`). The alert GIFs added
+in 1.2.0 fit too: `docs/media/bed_cool.gif`, `docs/media/chamber.gif` and
+`docs/media/layer.gif`. The other GIFs in `docs/media/` are longer, for the
+README only.
 
 ## Source / homepage
 
@@ -56,9 +58,14 @@ Built for multi-head printers – tool changers, IDEX, the Snapmaker U1, 8- and
 - **While printing:** layer and percentage, ETA and finish time, the active
   head and bed temperatures, every head at once on multi-head printers, the
   file, the active filament and how much is used.
-- **Alerts:** print finished (fireworks), failed, paused or out of filament,
-  first layer / 50% / 90%, tool changes, printer lost mid-print, bed cooled
-  down, chamber warm. Sounds are optional: off, failures only, or all.
+- **Alerts:** print finished (fireworks), failed, paused or out of filament
+  (with reminders until it resumes), first layer / 50% / 90%, layers you
+  choose, tool changes, printer lost mid-print, bed cooled down, chamber
+  warm. Sounds are optional: off, failures only, or all. On a clock with a
+  voice, alerts can say what happened: "The print is half done. About 1 hour
+  2 minutes left."
+- **Chamber temperature** (optional): for enclosed printers with a chamber
+  sensor or heater, including a BIQU Panda Breath.
 - **Between prints** (optional): printer state, temperatures, the last job –
   or why Klipper isn't ready (printer switched off, shutdown, error).
 
@@ -86,7 +93,8 @@ new – feedback welcome.
 **Something wrong?** The clock's **Log** tab shows `[KD]` lines that say
 what is going on, such as "No answer from …" (wrong address or printer off)
 or "Moonraker refused access" (add the clock to `trusted_clients` in
-`moonraker.conf`). More help, the source and printer recordings for testing:
+`moonraker.conf`, or enter Moonraker's API key in the settings). More help,
+the source and printer recordings for testing:
 https://github.com/isewise/Klipper-TC002-Script
 
 MIT licensed.

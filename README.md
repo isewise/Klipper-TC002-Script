@@ -267,10 +267,10 @@ minutes to get there. In the Expressive look the alert has an animated icon:
 the bed turns from orange to blue, then a green check.
 
 **Repeat bed alert for** (15 min, 0–60 min) – the BED COOL alert comes back
-every 3 minutes for this long, counted from the first alert. 0 alerts once.
-It stops early when a new print starts, the bed heats again or the printer
-is switched off. With **Alert sounds** on **all**, each one plays the sound,
-at night too.
+every 3 minutes for this long, counted from the first alert. 0, 1 or 2
+alerts once. It stops early when a new print starts, the bed heats again or
+the printer is switched off. With **Alert sounds** on **all**, each one
+plays the sound, at night too.
 
 **Chamber warm** (0 °C, 0–80 °C) – "CHAMBER READY" when the chamber has
 warmed up to this temperature. 0 turns it off. It needs a chamber sensor
@@ -356,8 +356,8 @@ you're done.
 **Preview state** (printing) – which screen the preview shows: a print, one
 of the preparation steps (preparing, heating the bed or nozzle, homing, bed
 mesh, loading filament, priming), paused, filament out, complete, error,
-milestone, idle or offline. Press select to test that state's alert, with
-the sound and sentence your settings give it:
+milestone, layer, idle or offline. Press select to test that state's alert,
+with the sound and sentence your settings give it:
 
 | Preview state | Alert tested |
 |---|---|
@@ -365,6 +365,7 @@ the sound and sentence your settings give it:
 | error | Print failed, if that alert is on |
 | paused, filament_out | The pause alert |
 | milestone | The 50% progress alert |
+| layer | Alert at layers: the first layer you entered, or the next layer of the pretend print |
 | idle | Bed cooled down, if it's set |
 | preparing | Chamber warm, if it's set |
 
