@@ -2,7 +2,7 @@
 
 Each release on GitHub and the AWTRIX Hub. The newest is at the top.
 
-## 1.2.0 – not released yet
+## 1.2.0 – 2026-12-23
 
 The new alerts and displays are off until you turn them on.
 
@@ -19,7 +19,8 @@ The new alerts and displays are off until you turn them on.
   Breath beside a chamber sensor, as on a Snapmaker U1.
 - **Alert at layers:** enter layers such as "12, 40" and get an alert as
   each one starts, for a magnet insert or a colour change. The list is for
-  one print and clears itself when that print ends.
+  one print and clears itself when that print ends. The new "layer"
+  Preview state tests it with the select button.
 - **Icons:** in the Expressive look, "BED COOL" and "CHAMBER READY" have an
   animated icon: the bed turning from orange to blue, and the printer
   warming up, each ending in a green check.
@@ -32,14 +33,17 @@ The new alerts and displays are off until you turn them on.
   happened instead – "Layer 25 is starting", "The bed has cooled down to 35
   degrees" – starting with the printer label if there is one. Progress
   alerts add the time left ("About 1 hour 2 minutes left"), and a finished
-  print says how long it took and the filament it used. **Alert sounds** still decides which alerts make a sound. A clock
-  without a voice plays the melody. The voice reads the label as a word,
-  so some labels sound odd: "U1" comes out as "a 1".
+  print says how long it took and the filament it used. **Alert sounds**
+  still decides which alerts make a sound. A clock without a voice plays
+  the melody. The voice reads the label as a word, so some labels sound
+  odd: "U1" comes out as "a 1".
 - **Fixed: a quiet fireworks chime.** The fireworks played their sound at
   the clock's **Apps** volume, every other alert at the **Alerts** volume.
   With Apps turned lower than Alerts, "PRINT DONE" and the progress alerts
   now come as a plain alert with its sound, like the others. With the two
   volumes equal, or alert sounds off, the fireworks stay.
+- **Fixed: the finish screen's print time** came from the reading before
+  the print ended, up to one refresh short. It now uses the final one.
 
 ## 1.1.0 – 2026-12-16
 
