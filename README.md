@@ -49,7 +49,7 @@ single-head Ender.
 
 ![Other screens: preparing, nozzle heating, homing, priming, paused, filament out, error, idle, printer lost, 9 heads](docs/media/screens.png)
 
-Accuracy notes:
+### Accuracy notes
 
 - Progress and ETA use your slicer's time-based progress (`M73`) when the
   file has it – OrcaSlicer and its forks, PrusaSlicer and Bambu Studio write
@@ -77,7 +77,8 @@ Accuracy notes:
    your printer's **IP address**. The clock cannot look up names such as
    `voron.local`, so give the printer a fixed address in your router (a DHCP
    reservation). Port **7125** is Moonraker's own port; **80** also works
-   when Mainsail or Fluidd serves your printer.
+   when Mainsail or Fluidd serves your printer. Everything else is optional:
+   see [Settings](#settings).
 3. Start a print. The app joins the rotation when a print starts and leaves
    it afterwards (or stays, with **Show when idle**).
 
@@ -112,84 +113,45 @@ fireworks replace the first's; both finish screens still follow.
 ### Preview
 
 To see every screen without printing, turn on **Preview without printing**
-and pick a **Preview state**. Press select to test that state's alert. If you
-turned them on, "bed cooled down" is on the **idle** state and "chamber warm"
-on **preparing**.
+and pick a **Preview state**. See [Advanced](#advanced).
 
 ## Settings
 
-| Group | Settings |
-|---|---|
-| Connection | Printer IP address, port, printer label (for [more than one printer](#more-than-one-printer)), [Moonraker API key](#moonraker-api-key), refresh interval, idle refresh interval |
-| Display | Look (minimal / standard / expressive – the default, with a drawing for each step), progress colour, seconds per page, material page, chamber temperature, show when idle, tool labels (T0… or H1…), filament units |
-| Progress | Show preparation stages, ETA calculation |
-| Alerts | Print finished, failed, paused or filament out, repeat pause alert, bed cooled down, repeat bed alert for, chamber warm, alert at layers, progress alerts, tool changes, printer lost mid-print, alert sounds, spoken alerts |
-| Advanced | Debug logging, preview |
+Open **Apps** in the AWTRIX web UI and press the gear button on **Klipper
+Dashboard**. The settings are in five groups, described below in the same
+order as on the clock. Saving them restarts the script.
 
-A few rarely changed values – custom alert sounds (a sound stored on the
-clock or RTTTL text), glow, filament density, how long the finish and
-"offline" screens stay – are in the **ADVANCED OPTIONS** block at the top
-of `init()` in the script. Note: AWTRIX does not offer Hub updates for a
-script you have edited.
+A few rarely changed values aren't on the settings page. They're in the
+script itself: see [Options in the script](#options-in-the-script).
 
-**Bed cooled down** – after a print you were following ends, the clock shows
-"BED COOL" once the bed is down to the temperature you set. 0 turns it off.
-35 °C is a good start: on a Snapmaker U1, a 65 °C bed took about 30 minutes
-to get there. The alert comes back every 3 minutes for as long as **Repeat
-bed alert for** says, counted from the first alert (15 minutes; 0 alerts
-once). It stops early when a new print starts, the
-bed heats again or the printer is switched off. With alert sounds on **all**,
-each one plays the sound, at night too. In the Expressive look the alert has
-an animated icon: the bed turns from orange to blue, then a green check.
+### Connection
 
-**Alert at layers** – enter one or more layers, such as `12, 40`, before or
-during a print. "LAYER 12" appears as layer 12 starts. The list is for that
-print only: it clears itself when the print ends, finished, failed or
-cancelled. Layers already printed when you enter them never alert. With
-alert sounds on **failures** or **all**, it plays the progress sound. The
-clock cannot pause the printer: if you need the print to stop, add a pause
-at that layer in your slicer – the clock then shows the pause alert too. On
-a printer that does not report layers, the layer is worked out from the
-nozzle height and can be off by one.
+**Printer IP address** (empty) – Moonraker's IP address, without `http://`,
+for example `192.168.1.50`. This is the only setting you must fill in. The
+clock cannot look up names such as `voron.local`, so give the printer a fixed
+address in your router (a DHCP reservation).
 
-**Chamber** – the script uses a Klipper `temperature_sensor`,
-`temperature_fan` or `heater_generic` with "chamber", "enclosure" or "cavity"
-in its name. A BIQU Panda Breath (`heater_generic panda_breath`, as the
-Snapmaker U1 Extended Firmware and the pandabreath-klipper module name it) is
-found too. With a chamber sensor and a heater, the sensor gives the
-temperature and the heater its target: while the chamber heats up, the
-preparation screen shows "CHAMBER 36/50C". The **Log** tab says what it found. **Chamber warm** sets the
-temperature for the "CHAMBER READY" alert. It appears once per warm-up, also
-when you preheat before starting the print, but only after the clock saw the
-chamber colder: a chamber still warm from the last print gives no alert. In
-the Expressive look the alert has an animated icon: warm air rising in the
-printer, then a green check. Pick a value your chamber reaches: a Snapmaker U1
-printing PLA went from 21 °C to about 31 °C by the first layer and 43–47 °C
-late in the print.
+**Moonraker port** (7125, 1–65535) – 7125 is Moonraker's own port. 80 also
+works when Mainsail or Fluidd serves your printer.
 
-**Repeat pause alert** – needs **Print paused or filament out** to be on. The
-reminders use the same sound as the pause alert, at night too.
+**Printer label** (empty, up to 12 characters) – a short name for the
+printer, such as `U1` or `Ender`. Alerts end with it ("PRINT PAUSED - U1"),
+the screens show it, and spoken alerts start with it. You only need one if
+you run the script for [more than one printer](#more-than-one-printer).
 
-**Spoken alerts** – the alerts that play a sound say what happened instead:
-"Layer 25 is starting", "The bed has cooled down to 35 degrees". Progress
-alerts add the time left once it is known: "The print is half done. About
-1 hour 2 minutes left." A finished print says how long it took and the
-filament it used: "Print finished in 2 hours 1 minute, using 7.6 meters of
-filament", in grams when **Filament units** is set to grams. **Alert
-sounds** still decides which alerts make a sound, so with it on **off**
-nothing is spoken. With a printer label the sentence starts with it: "U1.
-Print paused." The voice reads the label as it reads any word, so some
-labels sound odd: "U1" comes out as "a 1". A clock without a voice plays
-the melody, as before. The sentences are in English; a clock with a voice
-pack for another language reads them with that voice.
+**Moonraker API key** (empty) – leave this empty unless the **Log** tab says
+Moonraker refused access. Read [Moonraker API key](#moonraker-api-key) before
+using it.
 
-**Sound volume** – alert sounds play at the **Alerts** volume of the clock's
-mixer (**Audio** tab). The fireworks are drawn by the app, and the app's own
-sounds play at the **Apps** volume. When Apps is set lower than Alerts, and
-the alert has a sound, "PRINT DONE" and the progress alerts come as a plain
-alert instead, so they sound like every other alert.
+**Refresh interval** (8 s, 3–60 s) – how often the clock asks the printer for
+news during a print. Shorter makes the screen and alerts react faster, and
+sends more requests.
 
-### Moonraker API key
+**Idle refresh interval** (30 s, 10–300 s) – how often it asks between prints,
+or while the printer is off. Keeping this longer leaves the clock's shared
+connection free for other apps. A new print is noticed at the next refresh.
+
+#### Moonraker API key
 
 You only need this if the **Log** tab says "Moonraker refused access". First
 try [trusting the clock](#troubleshooting) instead: it is safer.
@@ -208,6 +170,198 @@ printer's computer.
 
 Leave the setting empty if you don't need it: Moonraker refuses a wrong key
 even from a clock it trusts.
+
+### Display
+
+**Look** (expressive) – how lively the screens are:
+
+| Look | What you get |
+|---|---|
+| minimal | Still screens. "Print finished" and the progress alerts are plain alerts, without fireworks |
+| standard | A glow runs along the progress bar, pages slide into each other, and fireworks for a finished print and the progress alerts |
+| expressive | All of standard, plus a drawing for each preparation step, a printer-scene page, and animated icons on the BED COOL and CHAMBER READY alerts |
+
+**Progress color** (green, #33EE88) – the colour of the progress bar and of
+the progress alerts' fireworks.
+
+**Seconds per page** (3 s, 2–12 s) – while printing, the pages take turns at
+this pace: progress, temperatures, every head (on printers with more than
+one), file, material, and the printer scene in the Expressive look. The app
+stays on the clock for one full round. Press select to go to the next page
+yourself.
+
+**Material page** (on) – a page with the active tool's material and the
+filament the print has used so far.
+
+**Chamber temperature** (off) – for enclosed printers with a chamber sensor:
+adds the chamber to the temperature page and to the preparation screen. See
+[Chamber sensors](#chamber-sensors) for what the script looks for. The
+**Chamber warm** alert works without this.
+
+**Show when idle** (off) – off, the app joins the clock's rotation when a
+print starts and leaves it after the finish screen. On, it stays between
+prints and shows the printer's state, temperatures and the last job, or why
+Klipper isn't ready (printer off, shutdown, error).
+
+**Tool labels** (klipper) – how heads are named on the screens and in alerts.
+**klipper**: T0, T1, T2…, as Klipper numbers them. **head**: H1, H2, H3…, for
+printers that number their heads from 1, such as the Snapmaker U1.
+
+**Filament units** (meters) – how the material page shows filament use.
+**meters**: the length used and planned. **grams**: the weight, from the
+slicer's figure when the file has one, otherwise estimated from the length
+for 1.75 mm PLA. **alternate**: switches between the two on each visit to the
+page. Spoken alerts give grams only when this is set to grams.
+
+### Progress
+
+**Show preparation stages** (on) – before the first layer, show what the
+printer is doing (heating, homing, levelling, the bed mesh filling in, heat
+soak, priming) instead of a 0% bar.
+
+**ETA calculation** (adaptive) – **adaptive** starts from the slicer's
+estimate and blends in the pace the print actually runs at, once enough of
+it has run. **slicer** shows the slicer's estimate as it is. See
+[accuracy notes](#accuracy-notes) for where the progress comes from.
+
+### Alerts
+
+Alerts pop up over whatever the clock is showing, then the clock carries on.
+Pressing select dismisses one. Each alert is optional.
+
+**Print finished** (on) – fireworks in the print's filament colours, then
+the finish screen with the print time, which stays in the rotation for 10
+minutes. In the Minimal look it's a plain "PRINT DONE" alert.
+
+**Print failed** (off) – "PRINT ERROR" when Klipper reports an error during
+a print. Cancelled prints never alert.
+
+**Print paused or filament out** (on) – an alert when the print pauses. It
+says "FILAMENT OUT" when Klipper's message mentions a runout, "CHECK
+FILAMENT" when a filament sensor went empty just before the pause, and
+"PRINT PAUSED" otherwise.
+
+**Repeat pause alert** (0 min, 0–60 min) – repeats the pause alert this often
+until the print resumes. 0 alerts once. Needs **Print paused or filament
+out** to be on. The reminders use the same sound as the pause alert, at
+night too.
+
+**Bed cooled down** (0 °C, 0–60 °C) – after a print you were following ends,
+the clock shows "BED COOL" once the bed is down to this temperature. 0 turns
+it off. 35 °C is a good start: on a Snapmaker U1, a 65 °C bed took about 30
+minutes to get there. In the Expressive look the alert has an animated icon:
+the bed turns from orange to blue, then a green check.
+
+**Repeat bed alert for** (15 min, 0–60 min) – the BED COOL alert comes back
+every 3 minutes for this long, counted from the first alert. 0 alerts once.
+It stops early when a new print starts, the bed heats again or the printer
+is switched off. With **Alert sounds** on **all**, each one plays the sound,
+at night too.
+
+**Chamber warm** (0 °C, 0–80 °C) – "CHAMBER READY" when the chamber has
+warmed up to this temperature. 0 turns it off. It needs a chamber sensor
+(see [Chamber sensors](#chamber-sensors)). It appears once per warm-up, also
+when you preheat before starting the print, but only after the clock saw the
+chamber colder: a chamber still warm from the last print gives no alert.
+Pick a value your chamber reaches: a Snapmaker U1 printing PLA went from
+21 °C to about 31 °C by the first layer and 43–47 °C late in the print. In
+the Expressive look the alert has an animated icon: warm air rising in the
+printer, then a green check.
+
+**Alert at layers** (empty) – one or more layers, such as `12, 40`, entered
+before or during a print. "LAYER 12" appears as layer 12 starts. The list is
+for that print only: it clears itself when the print ends, finished, failed
+or cancelled. Layers already printed when you enter them never alert. The
+clock cannot pause the printer: if you need the print to stop, add a pause
+at that layer in your slicer, and the clock then shows the pause alert too.
+On a printer that does not report layers, the layer is worked out from the
+nozzle height and can be off by one.
+
+**Progress alerts** (off) – alerts as the print goes on. **first_layer**: when
+the first layer is done. **half**: at 50%. **half_ninety**: at 50% and 90%.
+**all**: all three. In the Standard and Expressive looks they come with
+fireworks in the progress colour.
+
+**Tool changes** (off) – a short, silent alert with the new tool and its
+material, such as "T1 PLA".
+
+**Printer lost mid-print** (off) – when the printer stops answering during a
+print you were following, after 3 failed refreshes: a "PRINTER OFFLINE"
+alert, and a LINK LOST screen that stays in the rotation for up to 30
+minutes. Never while the printer is idle.
+
+**Alert sounds** (off) – which alerts play a sound:
+
+| Alert | failures | all |
+|---|---|---|
+| Print failed, paused, filament out, pause reminders | yes | yes |
+| Alert at layers | yes | yes |
+| Print finished, progress alerts, bed cooled down, chamber warm | – | yes |
+| Tool changes, printer lost mid-print | – | – |
+
+**Spoken alerts** (off) – the alerts that play a sound say what happened
+instead: "Layer 25 is starting", "The bed has cooled down to 35 degrees".
+Progress alerts add the time left once it is known: "The print is half done.
+About 1 hour 2 minutes left." A finished print says how long it took and the
+filament it used: "Print finished in 2 hours 1 minute, using 7.6 meters of
+filament", in grams when **Filament units** is set to grams. **Alert sounds**
+still decides which alerts make a sound, so with it on **off** nothing is
+spoken. With a printer label the sentence starts with it: "U1. Print
+paused." The voice reads the label as it reads any word, so some labels
+sound odd: "U1" comes out as "a 1". A clock without a voice plays the melody,
+as before. The sentences are in English; a clock with a voice pack for
+another language reads them with that voice.
+
+**Sound volume** – alert sounds play at the **Alerts** volume of the clock's
+mixer (**Audio** tab). The fireworks are drawn by the app, and the app's own
+sounds play at the **Apps** volume. When Apps is set lower than Alerts, and
+the alert has a sound, "PRINT DONE" and the progress alerts come as a plain
+alert instead, so they sound like every other alert.
+
+#### Chamber sensors
+
+The script uses a Klipper `temperature_sensor`, `temperature_fan` or
+`heater_generic` with "chamber", "enclosure" or "cavity" in its name. A BIQU
+Panda Breath (`heater_generic panda_breath`, as the Snapmaker U1 Extended
+Firmware and the pandabreath-klipper module name it) is found too. With a
+chamber sensor and a heater, the sensor gives the temperature and the heater
+its target: while the chamber heats up, the preparation screen shows
+"CHAMBER 36/50C". The **Log** tab says what it found.
+
+### Advanced
+
+**Debug logging** (off) – writes `[KD]` lines about the ETA, tools and sounds
+to the clock's **Log** tab. Useful when reporting a problem; turn it off
+afterwards.
+
+**Preview without printing** (off) – shows a pretend print, so you can see
+the screens and test the alerts without the printer. While it's on, the
+dashboard shows the preview instead of your printer, so turn it off when
+you're done.
+
+**Preview state** (printing) – which screen the preview shows: a print, one
+of the preparation steps (preparing, heating the bed or nozzle, homing, bed
+mesh, loading filament, priming), paused, filament out, complete, error,
+milestone, idle or offline. Press select to test that state's alert, with
+the sound and sentence your settings give it:
+
+| Preview state | Alert tested |
+|---|---|
+| complete | Print finished |
+| error | Print failed, if that alert is on |
+| paused, filament_out | The pause alert |
+| milestone | The 50% progress alert |
+| idle | Bed cooled down, if it's set |
+| preparing | Chamber warm, if it's set |
+
+### Options in the script
+
+A few rarely changed values are in the **ADVANCED OPTIONS** block at the top
+of `init()` in the script: custom alert sounds (a sound stored on the clock
+or RTTTL text), the progress-bar glow, filament diameter and density for
+gram estimates, how long the finish and LINK LOST screens stay, and whether
+"Print finished" and the progress alerts use fireworks at all. Note: AWTRIX
+does not offer Hub updates for a script you have edited.
 
 ## Printer support
 
