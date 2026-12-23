@@ -72,7 +72,7 @@ SCENARIOS = [
     ("voice_alerts", ["--profile", "single", "--scenario", "pause", "--event-at", "0.3", "--pause-secs", "30",
                       "--layers", "40", "--speed", "60"], {"voice": True, "label": "U1", "layer_alerts": "5"}),
     ("voice_fireworks", ["--profile", "single", "--scenario", "full", "--speed", "120"],
-     dict(EXPRESSIVE, voice=True, milestones="all")),
+     dict(EXPRESSIVE, voice=True, milestones="all", filament_units="grams")),
     ("error", ["--profile", "toolchanger", "--scenario", "error", "--event-at", "0.5",
                "--speed", "120"], {"sounds": "off"}),
     ("cancel", ["--profile", "toolchanger", "--scenario", "cancel", "--event-at", "0.5",

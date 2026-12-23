@@ -171,13 +171,17 @@ late in the print.
 reminders use the same sound as the pause alert, at night too.
 
 **Spoken alerts** – the alerts that play a sound say what happened instead:
-"Print finished", "Layer 25 is starting", "The bed has cooled down to 35
-degrees". **Alert sounds** still decides which alerts make a sound, so with
-it on **off** nothing is spoken. With a printer label the sentence starts
-with it: "U1. Print paused." The voice reads the label as it reads any
-word, so some labels sound odd: "U1" comes out as "a 1". A clock without a
-voice plays the melody, as before. The sentences are in English; a clock with a voice pack for another
-language reads them with that voice.
+"Layer 25 is starting", "The bed has cooled down to 35 degrees". Progress
+alerts add the time left once it is known: "The print is half done. About
+1 hour 2 minutes left." A finished print says how long it took and the
+filament it used: "Print finished in 2 hours 1 minute, using 7.6 meters of
+filament", in grams when **Filament units** is set to grams. **Alert
+sounds** still decides which alerts make a sound, so with it on **off**
+nothing is spoken. With a printer label the sentence starts with it: "U1.
+Print paused." The voice reads the label as it reads any word, so some
+labels sound odd: "U1" comes out as "a 1". A clock without a voice plays
+the melody, as before. The sentences are in English; a clock with a voice
+pack for another language reads them with that voice.
 
 **Sound volume** – alert sounds play at the **Alerts** volume of the clock's
 mixer (**Audio** tab). The fireworks are drawn by the app, and the app's own

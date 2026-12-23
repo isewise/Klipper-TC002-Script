@@ -763,6 +763,11 @@ class KlipperDashboard
       # Remember a followed print's ending for the finish screen.
       self.finish_kind = st
       self.finished_at = now_ms()
+      # This reading's final time and filament, not the previous one's.
+      var final_time = stats.find("print_duration")
+      if final_time != nil self.elapsed = num(final_time) end
+      var final_used = stats.find("filament_used")
+      if final_used != nil self.filament_used = num(final_used) end
       self.page_started = self.finished_at
       self.build_done_text()
       if st == "complete" && self.notify_done
@@ -1313,6 +1318,40 @@ class KlipperDashboard
   # plays the first entry it can, so a clock without a voice plays the
   # melody as before. With a printer label, the sentence starts with it,
   # read as the voice reads it: a lone capital is a word, "U1" is "a 1".
+  # A duration as the voice should say it: "2 hours 10 minutes".
+  def spoken_time(seconds)
+    var minutes = int((seconds + 30) / 60)
+    if minutes < 1 return "under a minute" end
+    var h = int(minutes / 60)
+    var m = minutes % 60
+    var out = []
+    if h > 0 out.push(str(h) + (h == 1 ? " hour" : " hours")) end
+    if m > 0 out.push(str(m) + (m == 1 ? " minute" : " minutes")) end
+    return out.concat(" ")
+  end
+
+  # " About 1 hour 24 minutes left." while the ETA is known, else "".
+  def spoken_left()
+    if self.state != "printing" || self.remaining < 0 return "" end
+    return " About " + self.spoken_time(self.remaining) + " left."
+  end
+
+  # "Print finished in 1 hour 56 minutes, using 4.8 meters of filament."
+  # Grams when the material page shows grams, meters otherwise.
+  def spoken_summary()
+    var said = "Print finished"
+    if self.elapsed >= 1 said += " in " + self.spoken_time(self.elapsed) end
+    if self.filament_used != nil && num(self.filament_used) >= 100
+      var grams = self.filament_units == "grams" ? self.filament_grams()[0] : nil
+      if grams != nil
+        said += format(", using about %d grams of filament", int(grams + 0.5))
+      else
+        said += format(", using %.1f meters of filament", num(self.filament_used) / 1000.0)
+      end
+    end
+    return said + "."
+  end
+
   def spoken(snd, phrase, event_name)
     if !self.voice_alerts || snd == nil return snd end
     if self.printer_label != "" phrase = self.printer_label + ". " + phrase end
@@ -1523,6 +1562,7 @@ class KlipperDashboard
     if self.sound_milestone
       var said = "The print is " + (label == "PRINT 90%" ? "90 percent" : "half") + " done."
       if label == "FIRST LAYER DONE" said = "First layer done." end
+      said += self.spoken_left()
       snd = self.spoken(self.sound_for(self.milestone_sound, "milestone"), said, "milestone")
     end
     if self.celebrate("milestone", label == "FIRST LAYER DONE" ? "FIRST LAYER" : label, snd) return end
@@ -1539,7 +1579,7 @@ class KlipperDashboard
     # Sound is an explicit opt-in. The default is a silent notification.
     var snd = nil
     if self.sound_done
-      snd = self.spoken(self.sound_for(self.done_sound, "complete"), "Print finished.", "complete")
+      snd = self.spoken(self.sound_for(self.done_sound, "complete"), self.spoken_summary(), "complete")
     end
     if self.celebrate("done", "PRINT DONE", snd) return end
     var payload = {"text": "PRINT DONE", "textColor": 0x44EE99,
@@ -2845,25 +2885,9 @@ class KlipperDashboard
     if self.filament_used != nil
       var use_grams = self.filament_units == "grams" || (self.filament_units == "alternate" && self.filament_alt_grams)
       if use_grams
-        var total_grams = nil
-        var used_grams = nil
-        if self.filament_weight_total != nil && self.filament_weight_total > 0
-          total_grams = self.filament_weight_total
-          if self.filament_total != nil && self.filament_total > 0
-            # Live filament_used is a TOTAL length, not per-tool grams.
-            # Scale against slicer planned length/weight; approximate in a
-            # multi-material print where per-tool linear mass differs.
-            used_grams = max(0.0, num(self.filament_used) / num(self.filament_total) * total_grams)
-          end
-        else
-          # Geometric fallback: length(mm) * pi*(diameter/2)^2 * density / 1000
-          # mm^3 to cm^3, then grams. Intended as an approximate figure.
-          var grams_per_mm = 3.14159265 * self.filament_dia * self.filament_dia / 4.0 * self.filament_density / 1000.0
-          used_grams = max(0.0, num(self.filament_used) * grams_per_mm)
-          if self.filament_total != nil && self.filament_total > 0
-            total_grams = self.filament_total * grams_per_mm
-          end
-        end
+        var grams = self.filament_grams()
+        var used_grams = grams[0]
+        var total_grams = grams[1]
         if used_grams != nil && total_grams != nil
           self.used_label = format("~%.1f/%.1fg", used_grams, total_grams)
         elif used_grams != nil
@@ -2882,6 +2906,30 @@ class KlipperDashboard
         end
       end
     end
+  end
+
+  # [used, planned] grams of filament, either may be nil.
+  def filament_grams()
+    var total_grams = nil
+    var used_grams = nil
+    if self.filament_weight_total != nil && self.filament_weight_total > 0
+      total_grams = self.filament_weight_total
+      if self.filament_used != nil && self.filament_total != nil && self.filament_total > 0
+        # Live filament_used is a TOTAL length, not per-tool grams.
+        # Scale against slicer planned length/weight; approximate in a
+        # multi-material print where per-tool linear mass differs.
+        used_grams = max(0.0, num(self.filament_used) / num(self.filament_total) * total_grams)
+      end
+    else
+      # Geometric fallback: length(mm) * pi*(diameter/2)^2 * density / 1000
+      # mm^3 to cm^3, then grams. Intended as an approximate figure.
+      var grams_per_mm = 3.14159265 * self.filament_dia * self.filament_dia / 4.0 * self.filament_density / 1000.0
+      if self.filament_used != nil used_grams = max(0.0, num(self.filament_used) * grams_per_mm) end
+      if self.filament_total != nil && self.filament_total > 0
+        total_grams = self.filament_total * grams_per_mm
+      end
+    end
+    return [used_grams, total_grams]
   end
 
   def should_show()
