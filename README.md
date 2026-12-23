@@ -72,7 +72,8 @@ single-head Ender.
 ## Setup
 
 1. Install the script from the [AWTRIX Hub](https://awtrix.de/script/XyFadk4KssPL), or import `KlipperDashboard.ax`
-   from this repository on the **Scripts** tab of the AWTRIX web UI.
+   from this repository on the **Scripts** tab of the AWTRIX web UI. The Hub
+   is the better choice: see [Updates](#updates).
 2. Open **Apps**, press the gear button on **Klipper Dashboard**, and enter
    your printer's **IP address**. The clock cannot look up names such as
    `voron.local`, so give the printer a fixed address in your router (a DHCP
@@ -81,6 +82,19 @@ single-head Ender.
    see [Settings](#settings).
 3. Start a print. The app joins the rotation when a print starts and leaves
    it afterwards (or stays, with **Show when idle**).
+
+### Updates
+
+Install from the AWTRIX Hub if you can. The clock can then update the script
+for you: on the **Scripts** tab, press **Check for updates**, open the script
+and press **Update script**. Your settings are kept. A script imported from a
+file never gets updates; to update it, import the new version yourself.
+
+This only works as long as you have not edited the script. AWTRIX never
+overwrites a script you changed: it offers to install the new version as a
+separate script instead. If you change one of the
+[options in the script](#options-in-the-script), that copy no longer gets
+Hub updates.
 
 ### More than one printer
 
@@ -360,8 +374,8 @@ A few rarely changed values are in the **ADVANCED OPTIONS** block at the top
 of `init()` in the script: custom alert sounds (a sound stored on the clock
 or RTTTL text), the progress-bar glow, filament diameter and density for
 gram estimates, how long the finish and LINK LOST screens stay, and whether
-"Print finished" and the progress alerts use fireworks at all. Note: AWTRIX
-does not offer Hub updates for a script you have edited.
+"Print finished" and the progress alerts use fireworks at all. Editing the
+script stops Hub updates for it: see [Updates](#updates).
 
 ## Printer support
 
