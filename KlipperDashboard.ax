@@ -31,6 +31,7 @@
 # @config   notify_tool  bool "Tool changes" default=false group="Alerts" help="A silent alert with the new tool and its material."
 # @config   offline_alert bool "Printer lost mid-print" default=false group="Alerts" help="After 3 failed refreshes during a print: alert and show LINK LOST. Never while idle."
 # @config   sounds    select "Alert sounds" default=off options=off,failures,all group="Alerts" help="failures: errors, pauses and runouts. all: every alert except tool changes and printer lost."
+# @config   voice     bool   "Spoken alerts" default=false group="Alerts" help="Alerts that play a sound say what happened instead. Clocks without a voice play the sound."
 # @config   debug     bool   "Debug logging" default=false group="Advanced" help="Write [KD] lines about ETA, tools and sounds to the Log tab. Turn off after testing."
 # @config   demo      bool   "Preview without printing" default=false group="Advanced"
 # @config   demo_state select "Preview state" default=printing options=printing,preparing,heating_bed,heating_nozzle,homing,bed_mesh,loading_filament,priming,paused,filament_out,complete,error,milestone,idle,offline group="Advanced" help="Shown while Preview is on. Press select to test that state's alert."
@@ -102,6 +103,7 @@ class KlipperDashboard
   var capabilities_loaded, capabilities_busy, capability_tick, sensor_list, extruders
   var query_url, idle_poll, gcode_start, gcode_end, sensor_prior, sensor_loss_time, pause_reason, stats_message
   var offline_failures, offline, layer_short, eta_short
+  var voice_alerts
   var sound_error, done_sound, error_sound, pause_sound, runout_sound, milestone_sound
   var debug_audio
   var eta_mode, eta_debug, eta_file_fraction, eta_start_elapsed, eta_start_progress
@@ -323,6 +325,8 @@ class KlipperDashboard
     self.sound_pause = self.sound_error
     self.sound_done = sounds == "all"
     self.sound_milestone = sounds == "all"
+    # Spoken alerts: the alerts above that play a sound say what happened.
+    self.voice_alerts = store.get("voice") == true
     # One switch for all [KD ...] log lines.
     var debug = store.get("debug")
     self.debug_audio = debug
@@ -1305,13 +1309,31 @@ class KlipperDashboard
     return payload
   end
 
+  # Spoken alerts: the sound becomes a list, the sentence first. The clock
+  # plays the first entry it can, so a clock without a voice plays the
+  # melody as before. With a printer label, the sentence starts with it,
+  # read as the voice reads it: a lone capital is a word, "U1" is "a 1".
+  def spoken(snd, phrase, event_name)
+    if !self.voice_alerts || snd == nil return snd end
+    if self.printer_label != "" phrase = self.printer_label + ". " + phrase end
+    self.audio_log(event_name + " speech=" + phrase)
+    return [{"speech": phrase}, snd]
+  end
+
   # notify() refuses a payload whose sound is malformed. Never lose the
-  # alert itself to a bad custom melody: resend it silently.
+  # alert itself to a bad custom melody: try the melody without the speech,
+  # then resend it silently.
   def send_alert(event_name, payload)
     var accepted = false
     self.labelled(payload)
     try
       accepted = notify(payload)
+      var snd = payload.find("sound")
+      if !accepted && isinstance(snd, list)
+        self.audio_log(event_name + " speech refused, sending the melody")
+        payload["sound"] = snd[size(snd) - 1]
+        accepted = notify(payload)
+      end
       if !accepted && payload.find("sound") != nil
         self.audio_log(event_name + " sound refused, sending silently")
         payload.remove("sound")
@@ -1329,9 +1351,10 @@ class KlipperDashboard
     var alert = {"text": msg, "textColor": 0xFFBC44, "durationMs": 6500}
     if self.sound_pause
       if msg == "FILAMENT OUT" || msg == "CHECK FILAMENT"
-        alert["sound"] = self.sound_for(self.runout_sound, "runout")
+        var said = msg == "FILAMENT OUT" ? "Filament ran out." : "Print paused. Check the filament."
+        alert["sound"] = self.spoken(self.sound_for(self.runout_sound, "runout"), said, "runout")
       else
-        alert["sound"] = self.sound_for(self.pause_sound, "pause")
+        alert["sound"] = self.spoken(self.sound_for(self.pause_sound, "pause"), "Print paused.", "pause")
       end
     end
     self.send_alert("pause", alert)
@@ -1347,7 +1370,11 @@ class KlipperDashboard
       alert["iconGap"] = 2
       alert["repeat"] = 1
     end
-    if self.sound_milestone alert["sound"] = self.sound_for(self.milestone_sound, event_name) end
+    if self.sound_milestone
+      var said = "The chamber is warm, " + str(self.chamber_goal) + " degrees."
+      if event_name == "bed_cool" said = "The bed has cooled down to " + str(self.cool_goal) + " degrees." end
+      alert["sound"] = self.spoken(self.sound_for(self.milestone_sound, event_name), said, event_name)
+    end
     self.send_alert(event_name, alert)
   end
 
@@ -1443,7 +1470,9 @@ class KlipperDashboard
     end
     if hit == 0 return end
     var alert = {"text": "LAYER " + str(hit), "textColor": 0xFFD07A, "durationMs": 6500}
-    if self.sound_pause alert["sound"] = self.sound_for(self.milestone_sound, "layer") end
+    if self.sound_pause
+      alert["sound"] = self.spoken(self.sound_for(self.milestone_sound, "layer"), "Layer " + str(hit) + " is starting.", "layer")
+    end
     self.send_alert("layer", alert)
   end
 
@@ -1490,22 +1519,28 @@ class KlipperDashboard
   end
 
   def milestone_alert(label)
-    var snd = self.sound_milestone ? self.sound_for(self.milestone_sound, "milestone") : nil
+    var snd = nil
+    if self.sound_milestone
+      var said = "The print is " + (label == "PRINT 90%" ? "90 percent" : "half") + " done."
+      if label == "FIRST LAYER DONE" said = "First layer done." end
+      snd = self.spoken(self.sound_for(self.milestone_sound, "milestone"), said, "milestone")
+    end
     if self.celebrate("milestone", label == "FIRST LAYER DONE" ? "FIRST LAYER" : label, snd) return end
     var alert = {"text": label, "textColor": 0x66EABB, "durationMs": 4000}
     if self.alert_effects
       alert["effect"] = "TwinklingStars"
       alert["effectSpeed"] = 0.6
     end
-    if self.sound_milestone
-      alert["sound"] = self.sound_for(self.milestone_sound, "milestone")
-    end
+    if snd != nil alert["sound"] = snd end
     self.send_alert("milestone", alert)
   end
 
   def completion_alert()
     # Sound is an explicit opt-in. The default is a silent notification.
-    var snd = self.sound_done ? self.sound_for(self.done_sound, "complete") : nil
+    var snd = nil
+    if self.sound_done
+      snd = self.spoken(self.sound_for(self.done_sound, "complete"), "Print finished.", "complete")
+    end
     if self.celebrate("done", "PRINT DONE", snd) return end
     var payload = {"text": "PRINT DONE", "textColor": 0x44EE99,
                    "durationMs": 8000, "progress": 100,
@@ -1514,9 +1549,7 @@ class KlipperDashboard
       payload["effect"] = "Fireworks"
       payload["effectSpeed"] = 1.0
     end
-    if self.sound_done
-      payload["sound"] = self.sound_for(self.done_sound, "complete")
-    end
+    if snd != nil payload["sound"] = snd end
     self.send_alert("complete", payload)
   end
 
@@ -1524,7 +1557,7 @@ class KlipperDashboard
     var payload = {"text": "PRINT ERROR", "textColor": 0xFF5555,
                    "durationMs": 10000}
     if self.sound_error
-      payload["sound"] = self.sound_for(self.error_sound, "error")
+      payload["sound"] = self.spoken(self.sound_for(self.error_sound, "error"), "The print has failed.", "error")
     end
     self.send_alert("error", payload)
   end
@@ -2963,6 +2996,13 @@ class KlipperDashboard
         self.audio_log(kind + " sound played by the app")
       except .. as err, msg
         self.audio_log(kind + " sound_error=" + str(msg))
+        # A spoken alert the clock refused: the melody alone.
+        if isinstance(snd, list)
+          try
+            sound.play(snd[size(snd) - 1])
+          except .. as err2, msg2
+          end
+        end
       end
     end
     return true

@@ -28,6 +28,12 @@ The new alerts and displays are off until you turn them on.
 - **Moonraker API key:** for printers that refuse the clock. Trusting the
   clock in `moonraker.conf` is still the safer way: the key is stored as an
   ordinary setting, and anyone who can open the clock's web page can read it.
+- **Spoken alerts:** a new switch. Alerts that play a sound say what
+  happened instead – "Print finished", "Layer 25 is starting", "The bed has
+  cooled down to 35 degrees" – starting with the printer label if there is
+  one. **Alert sounds** still decides which alerts make a sound. A clock
+  without a voice plays the melody. The voice reads the label as a word,
+  so some labels sound odd: "U1" comes out as "a 1".
 - **Fixed: a quiet fireworks chime.** The fireworks played their sound at
   the clock's **Apps** volume, every other alert at the **Alerts** volume.
   With Apps turned lower than Alerts, "PRINT DONE" and the progress alerts

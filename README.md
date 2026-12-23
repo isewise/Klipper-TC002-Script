@@ -25,7 +25,8 @@ single-head Ender.
   progress milestones (first layer, 50%, 90%), layers you choose, tool
   changes, printer lost mid-print, bed cooled down after a print, chamber
   warm. A pause can repeat until the print resumes, and the bed alert for 15
-  minutes. Three sound levels: off, failures only, or all.
+  minutes. Three sound levels: off, failures only, or all, and spoken alerts
+  on a clock with a voice.
 - **Chamber temperature** (optional): on the temperature page and while
   preparing, for printers with a chamber sensor.
 - **After a print:** a finish screen with the print time for 10 minutes.
@@ -122,7 +123,7 @@ on **preparing**.
 | Connection | Printer IP address, port, printer label (for [more than one printer](#more-than-one-printer)), [Moonraker API key](#moonraker-api-key), refresh interval, idle refresh interval |
 | Display | Look (minimal / standard / expressive – the default, with a drawing for each step), progress colour, seconds per page, material page, chamber temperature, show when idle, tool labels (T0… or H1…), filament units |
 | Progress | Show preparation stages, ETA calculation |
-| Alerts | Print finished, failed, paused or filament out, repeat pause alert, bed cooled down, repeat bed alert for, chamber warm, alert at layers, progress alerts, tool changes, printer lost mid-print, alert sounds |
+| Alerts | Print finished, failed, paused or filament out, repeat pause alert, bed cooled down, repeat bed alert for, chamber warm, alert at layers, progress alerts, tool changes, printer lost mid-print, alert sounds, spoken alerts |
 | Advanced | Debug logging, preview |
 
 A few rarely changed values – custom alert sounds (a sound stored on the
@@ -168,6 +169,15 @@ late in the print.
 
 **Repeat pause alert** – needs **Print paused or filament out** to be on. The
 reminders use the same sound as the pause alert, at night too.
+
+**Spoken alerts** – the alerts that play a sound say what happened instead:
+"Print finished", "Layer 25 is starting", "The bed has cooled down to 35
+degrees". **Alert sounds** still decides which alerts make a sound, so with
+it on **off** nothing is spoken. With a printer label the sentence starts
+with it: "U1. Print paused." The voice reads the label as it reads any
+word, so some labels sound odd: "U1" comes out as "a 1". A clock without a
+voice plays the melody, as before. The sentences are in English; a clock with a voice pack for another
+language reads them with that voice.
 
 **Sound volume** – alert sounds play at the **Alerts** volume of the clock's
 mixer (**Audio** tab). The fireworks are drawn by the app, and the app's own
