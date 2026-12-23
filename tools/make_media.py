@@ -9,10 +9,14 @@ writes docs/media/:
   printing.gif      the print pages in the Expressive look (Preview)
   finished.gif      a fake print finishing: fireworks, then the finish screen
   milestone.gif     the 50% progress alert
+  chamber.gif       CHAMBER READY while the printer prepares
+  bed_cool.gif      BED COOL after a print
+  layer.gif         an alert at a chosen layer
+  paused.gif        a paused print: the alert, then the pause screen
   screens.png       still frames of the other screens
   overview.gif      a short tour: one fake print from heating to fireworks
 
-  python3 tools/make_media.py              everything (about 6 minutes)
+  python3 tools/make_media.py              everything (about 10 minutes)
   python3 tools/make_media.py finished     one scene
   python3 tools/make_media.py hub          the AWTRIX Hub pictures in docs/hub/:
                                            GIFs of at most 10 s (the Hub's limit),
@@ -138,6 +142,63 @@ def scene_milestone():
     finally:
         m.terminate()
     return rebase(celebration_window(frames, 800, 1500))
+
+
+def film_alert(event, cfg, *mock_args, before=1500, after=7500, limit=300):
+    """Film a fake print until the clock sends the alert named event (its
+    debug log line), then keep only the alert: from just before it to after
+    it has played. The rotation is stopped meanwhile, so the dashboard
+    stays on screen before and after the alert."""
+    m = mock(*mock_args)
+    rotating = req("GET", "/api/v1/settings").get("autoTransition", True)
+    req("PATCH", "/api/v1/settings", {"autoTransition": False})
+    try:
+        show(dict(LIVE, debug=True, **cfg))
+        after_log = req("GET", "/api/v1/logs").get("next", 0)
+        seen = {"at": None, "n": 0, "after": after_log}
+        t0 = time.monotonic()
+
+        def stop():
+            seen["n"] += 1
+            now = time.monotonic() - t0
+            if seen["at"] is None and seen["n"] % 4 == 0:
+                logs = req("GET", "/api/v1/logs?after=%d" % seen["after"])
+                seen["after"] = logs.get("next", seen["after"])
+                if any("[KD AUDIO] %s accepted=true" % event in x for x in logs.get("lines", [])):
+                    seen["at"] = now
+            return seen["at"] is not None and now - seen["at"] > after / 1000.0
+        frames = gif.capture(HOST, limit, 12, stop=stop)
+    finally:
+        m.terminate()
+        req("PATCH", "/api/v1/settings", {"autoTransition": rotating})
+    if seen["at"] is None:
+        raise SystemExit("no %s alert within %d s" % (event, limit))
+    hit = seen["at"] * 1000
+    return rebase([f for f in frames if hit - before <= f[0] <= hit + after])
+
+
+def scene_chamber():
+    return film_alert("chamber", {"chamber": True, "chamber_ready": 40},
+                      "--profile", "voron", "--standby-secs", "2", "--prep-speed", "1", "--speed", "60",
+                      "--chamber", "temperature_sensor chamber", "--chamber-secs", "45")
+
+
+def scene_bed_cool():
+    return film_alert("bed_cool", {"bed_cool": 35, "cool_repeat": 0},
+                      "--profile", "single", "--standby-secs", "2", "--prep-speed", "80", "--speed", "300",
+                      "--cool-secs", "40", "--hold-secs", "600", before=1000, after=8500)
+
+
+def scene_layer():
+    return film_alert("layer", {"layer_alerts": "25"},
+                      "--profile", "toolchanger", "--standby-secs", "2", "--prep-speed", "80", "--layers", "60",
+                      "--speed", "60", "--tool-every", "35", before=2500, after=6000)
+
+
+def scene_paused():
+    return film_alert("pause", {"notify_pause": True, "pause_repeat": 0},
+                      "--profile", "single", "--scenario", "pause", "--standby-secs", "2", "--prep-speed", "80",
+                      "--speed", "60", "--event-at", "0.3", "--pause-secs", "120", before=1500, after=14000)
 
 
 def scene_tour():
@@ -314,7 +375,9 @@ def main():
             scene_hub()
             return
         for name, fn in (("preparation", scene_preparation), ("printing", scene_printing),
-                         ("finished", scene_finished), ("milestone", scene_milestone)):
+                         ("finished", scene_finished), ("milestone", scene_milestone),
+                         ("chamber", scene_chamber), ("bed_cool", scene_bed_cool), ("layer", scene_layer),
+                         ("paused", scene_paused)):
             if only and name not in only:
                 continue
             print(time.strftime("%H:%M:%S"), name, flush=True)

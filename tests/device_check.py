@@ -45,7 +45,7 @@ SCRIPT = os.path.join(ROOT, "KlipperDashboard.ax")
 APP = "KlipperDashboard"  # the name it is installed under (--app)
 STATES = ["printing", "preparing", "heating_bed", "heating_nozzle", "homing", "bed_mesh",
           "loading_filament", "priming", "paused", "filament_out", "complete", "error",
-          "milestone", "idle", "offline"]
+          "milestone", "layer", "idle", "offline"]
 
 
 class Clock:

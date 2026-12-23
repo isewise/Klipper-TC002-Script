@@ -6,7 +6,8 @@ Used by .github/workflows/release.yml when a tag like v1.0.1 is pushed:
   python3 tools/release_notes.py v1.0.1 notes.md
 
 - Stops (exit 1) when the tag does not match the script's @version line,
-  or when CHANGELOG.md has no section for that version.
+  or when CHANGELOG.md has no section for that version, or when a
+  setting's help (96 characters), hint or group (48) is too long.
 - Warns when a setting (@config key) of the previous release is gone:
   renaming or removing a setting resets it for everyone who updates.
 - Writes the CHANGELOG.md section plus install notes to the notes file.
@@ -53,6 +54,18 @@ def main():
     sec = re.search(r"^## \[?%s\]?[^\n]*\n(.*?)(?=^## |\Z)" % re.escape(version), changelog, re.M | re.S)
     if not sec or not sec.group(1).strip():
         print("::error::CHANGELOG.md has no section '## %s'." % version)
+        sys.exit(1)
+
+    # The clock cuts longer text off without a warning.
+    too_long = []
+    for line in re.findall(r"^#\s*@config\s.*$", source, re.M):
+        key = line.split()[2]
+        for part, limit in (("help", 96), ("hint", 48), ("group", 48)):
+            v = re.search(r'\b%s="([^"]*)"' % part, line)
+            if v and len(v.group(1)) > limit:
+                too_long.append("%s %s (%d > %d)" % (key, part, len(v.group(1)), limit))
+    if too_long:
+        print("::error::Setting text the clock would cut off: %s." % ", ".join(too_long))
         sys.exit(1)
 
     prev, old = previous_source(tag)
